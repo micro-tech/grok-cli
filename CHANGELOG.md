@@ -11,6 +11,17 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### grok_api 0.4.0 from crates.io (2026-12-21)
+
+- Bumped `grok_api` 0.2.4 to 0.4.0 and removed the vendored
+  `vendor/grok_api/` copy plus the `[patch.crates-io]` entry (the H5
+  temporary measure; 0.3.1 and now 0.4.0 are published). The 429 body /
+  Retry-After preservation the vendor patch carried is in the published
+  crate, along with `Error::SlowDown`, voice 3.0 default, and the new
+  image/video models. Test fixtures updated for the new
+  `ChatResponse.finish_reason` field. No gemini_crate dependency in
+  grok-cli, so nothing to bump there.
+
 ### Triple-review fixes, batch 1: context windows, rate limiting, retry (H1–H5, 2026-11-09)
 
 Fixes the five Nov 6 must-fixes (M1–M5), all still open at the triple-review
