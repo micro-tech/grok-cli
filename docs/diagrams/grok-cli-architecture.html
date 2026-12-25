@@ -62,7 +62,7 @@
     <div class="diagram-container">
     <svg viewBox="0 0 1040 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="grok-cli-architecture-title grok-cli-architecture-desc">
       <title id="grok-cli-architecture-title">grok-cli architecture and data flow</title>
-      <desc id="grok-cli-architecture-desc">Agentic loop in grok-cli: the CLI feeds the agent loop, which trims history to the model budget before each send; the router calls the xAI API through the vendored grok_api client with overflow trim-and-retry; tool calls dispatch through the registry to local tools and MCP servers, with context and memory feeding the loop.</desc>
+      <desc id="grok-cli-architecture-desc">Agentic loop in grok-cli: the CLI feeds the agent loop, which trims history to the model budget before each send; the router calls the xAI API through the grok_api 0.4.0 client from crates.io (the vendored copy and its [patch.crates-io] entry were dropped in PR #25) with overflow trim-and-retry; tool calls dispatch through the registry to local tools and MCP servers, with context and memory feeding the loop.</desc>
       <defs>
         <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
         <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
@@ -165,7 +165,7 @@
       <text x="430" y="207" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">ROUTE</text>
       <text x="472" y="222" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Router</text>
       <text x="472" y="236" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">CpuRouter &#183; GrokBackend</text>
-      <text x="472" y="250" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">vendored grok_api 0.2.4</text>
+      <text x="472" y="250" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">grok_api 0.4.0 · crates.io</text>
       <text x="472" y="264" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">overflow trim &#183; TPM soft</text>
       </a>
 
