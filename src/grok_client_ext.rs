@@ -407,6 +407,7 @@ mod tests {
                 },
                 finish_reason: Some("stop".to_string()),
             }],
+            finish_reason: Some("stop".to_string()),
             usage: Usage {
                 prompt_tokens: 1234,
                 completion_tokens: 56,
@@ -430,6 +431,7 @@ mod tests {
             created: 1_700_000_000,
             model: "grok-4".to_string(),
             choices: vec![],
+            finish_reason: None,
             usage: grok_api::Usage {
                 prompt_tokens: 10,
                 completion_tokens: 5,
