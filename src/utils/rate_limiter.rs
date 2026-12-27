@@ -2,7 +2,8 @@ use crate::config::RateLimitConfig;
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tracing::warn;
 
@@ -40,31 +41,85 @@ pub struct UsageStats {
     pub request_history: Vec<(u64, u32)>, // (Timestamp, TokenCount)
 }
 
+/// In-process cache for `usage_stats.json` (review M4, task 497).
+///
+/// Callers used to `load()` — read + JSON-parse the file — on every API call,
+/// twice on the rate-limit wait path and again to record usage. The cache
+/// holds the last parsed stats plus the file signature (path, mtime, length)
+/// they came from. `load()` stats the file (cheap) and only re-reads when the
+/// signature changed, so writes from another process are still picked up;
+/// `save()` refreshes the cache so this process never re-reads its own write.
+struct CachedUsageStats {
+    path: PathBuf,
+    signature: Option<(SystemTime, u64)>,
+    stats: UsageStats,
+}
+
+fn usage_cache() -> &'static Mutex<Option<CachedUsageStats>> {
+    static CACHE: OnceLock<Mutex<Option<CachedUsageStats>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(None))
+}
+
+fn file_signature(path: &Path) -> Option<(SystemTime, u64)> {
+    let meta = fs::metadata(path).ok()?;
+    Some((meta.modified().ok()?, meta.len()))
+}
+
 impl UsageStats {
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Load usage stats from disk
+    /// Load usage stats, serving the in-process cache when the file on disk
+    /// is unchanged since it was last parsed (see [`CachedUsageStats`]).
     pub fn load() -> Result<Self> {
-        let path = get_usage_stats_path()?;
-        if path.exists() {
-            let json = fs::read_to_string(&path)?;
-            let stats: UsageStats = serde_json::from_str(&json)?;
-            Ok(stats)
-        } else {
-            Ok(Self::default())
-        }
+        Self::load_from(&get_usage_stats_path()?)
     }
 
-    /// Save usage stats to disk
+    fn load_from(path: &Path) -> Result<Self> {
+        let signature = file_signature(path);
+        if let Ok(cache) = usage_cache().lock() {
+            if let Some(cached) = cache.as_ref() {
+                if cached.path == path && cached.signature == signature {
+                    return Ok(cached.stats.clone());
+                }
+            }
+        }
+        let stats = match signature {
+            Some(_) => {
+                let json = fs::read_to_string(path)?;
+                serde_json::from_str(&json)?
+            }
+            None => Self::default(),
+        };
+        if let Ok(mut cache) = usage_cache().lock() {
+            *cache = Some(CachedUsageStats {
+                path: path.to_path_buf(),
+                signature,
+                stats: stats.clone(),
+            });
+        }
+        Ok(stats)
+    }
+
+    /// Save usage stats to disk and refresh the in-process cache.
     pub fn save(&self) -> Result<()> {
-        let path = get_usage_stats_path()?;
+        self.save_to(&get_usage_stats_path()?)
+    }
+
+    fn save_to(&self, path: &Path) -> Result<()> {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent)?;
         }
         let json = serde_json::to_string_pretty(self)?;
         fs::write(path, json)?;
+        if let Ok(mut cache) = usage_cache().lock() {
+            *cache = Some(CachedUsageStats {
+                path: path.to_path_buf(),
+                signature: file_signature(path),
+                stats: self.clone(),
+            });
+        }
         Ok(())
     }
 
@@ -251,5 +306,62 @@ mod tests {
 
         // estimated_tokens (200) > max_tokens_per_minute (100) — still OK on first call
         assert!(stats.check_limit(&config, 200).is_ok());
+    }
+
+    fn temp_stats_path(tag: &str) -> PathBuf {
+        std::env::temp_dir().join(format!(
+            "grok-cli-usage-stats-test-{}-{tag}.json",
+            std::process::id()
+        ))
+    }
+
+    #[test]
+    fn load_from_serves_cache_after_save() {
+        let path = temp_stats_path("cache-hit");
+        let _ = fs::remove_file(&path);
+        let stats = UsageStats {
+            request_count: 7,
+            ..Default::default()
+        };
+        stats.save_to(&path).unwrap();
+
+        // save_to refreshed the cache; load returns the saved values.
+        let loaded = UsageStats::load_from(&path).unwrap();
+        assert_eq!(loaded.request_count, 7);
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn load_from_reloads_when_file_changes_externally() {
+        let path = temp_stats_path("external-change");
+        let _ = fs::remove_file(&path);
+        let stats = UsageStats {
+            request_count: 1,
+            ..Default::default()
+        };
+        stats.save_to(&path).unwrap();
+        assert_eq!(UsageStats::load_from(&path).unwrap().request_count, 1);
+
+        // Another process writes different stats (different length, so the
+        // signature changes even within one mtime tick).
+        let other = UsageStats {
+            request_count: 12345,
+            total_input_tokens: 999,
+            ..Default::default()
+        };
+        fs::write(&path, serde_json::to_string_pretty(&other).unwrap()).unwrap();
+
+        let loaded = UsageStats::load_from(&path).unwrap();
+        assert_eq!(loaded.request_count, 12345);
+        assert_eq!(loaded.total_input_tokens, 999);
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn load_from_missing_file_is_default() {
+        let path = temp_stats_path("missing");
+        let _ = fs::remove_file(&path);
+        let loaded = UsageStats::load_from(&path).unwrap();
+        assert_eq!(loaded.request_count, 0);
     }
 }
