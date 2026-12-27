@@ -11,6 +11,18 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Speed batch: targeted HOH tests + cached usage stats (review M1+M4, tasks 496–497, 2026-12-26)
+
+- **M1 — HOH iterations no longer run the full test suite.** The testing
+  phase derives libtest filters from the modules an iteration's patches
+  touched and runs `cargo test --lib --quiet -- <filters>`; with no usable
+  filters it falls back to the lib target only. `HOH_TEST_MODE=full`
+  restores the whole-suite run.
+- **M4 — `usage_stats.json` is cached in-process.** `UsageStats::load()`
+  stats the file and only re-reads/re-parses when its signature (mtime,
+  length) changed; `save()` refreshes the cache. External writes are still
+  picked up, and the public load/save API is unchanged.
+
 ### grok_api 0.4.0 from crates.io (2026-12-21)
 
 - Bumped `grok_api` 0.2.4 to 0.4.0 and removed the vendored

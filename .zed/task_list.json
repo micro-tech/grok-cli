@@ -785,6 +785,66 @@
      ]
     }
    ]
+  },
+  {
+   "id": 496,
+   "title": "Speed (review M1): HOH iteration runs targeted tests, not the full suite",
+   "description": "Triple-review Medium M1, confirmed still open 2026-12-26: src/hoh/testing.rs ran cargo test --quiet (whole suite) on every HOH iteration. Fix: derive libtest filters from the modules touched by the iteration patches and run cargo test --lib --quiet -- <filters>; no derivable filters falls back to --lib only; HOH_TEST_MODE=full restores the whole suite.",
+   "status": "done",
+   "dependencies": [],
+   "priority": "medium",
+   "details": "Filter mapping: src/hoh/testing.rs -> hoh::testing, src/router/mod.rs -> router; crate roots, src/bin, manifests and non-Rust files yield no filter. Filter cap 12, past that lib-only. Summary/raw output name the exact cargo command run so evaluation feedback stays honest about what was tested.",
+   "testStrategy": "cargo test --lib hoh::testing for filter/args unit tests; full cargo test green; fmt/clippy clean.",
+   "subtasks": [
+    {
+     "id": 496.1,
+     "title": "error checking: targeted args never degrade to full suite; roots/bins/non-Rust yield no filter",
+     "status": "done",
+     "dependencies": []
+    },
+    {
+     "id": 496.2,
+     "title": "cargo test coverage: module filter mapping, dedupe/sort, fallback and full-mode args",
+     "status": "done",
+     "dependencies": []
+    },
+    {
+     "id": 496.3,
+     "title": "documentation: module doc explains targeted default and HOH_TEST_MODE=full",
+     "status": "done",
+     "dependencies": []
+    }
+   ]
+  },
+  {
+   "id": 497,
+   "title": "Speed (review M4): cache usage_stats instead of loading per API call",
+   "description": "Triple-review Medium M4, confirmed still open 2026-12-26: UsageStats::load() read and JSON-parsed usage_stats.json on every API call (app_router.rs three sites, grok_client_ext.rs two sites, twice on the rate-limit wait path). Fix: in-process cache keyed by path plus file signature (mtime, length); load stats the file and only re-reads on signature change; save refreshes the cache.",
+   "status": "done",
+   "dependencies": [],
+   "priority": "medium",
+   "details": "External writes are still picked up via signature change, preserving cross-process rate-limit visibility. Public load/save API unchanged, so all callers benefit without churn.",
+   "testStrategy": "cargo test --lib utils::rate_limiter for cache hit, external-change reload and missing-file tests; full cargo test green; fmt/clippy clean.",
+   "subtasks": [
+    {
+     "id": 497.1,
+     "title": "error checking: signature change reloads externally-written stats; missing file stays default",
+     "status": "done",
+     "dependencies": []
+    },
+    {
+     "id": 497.2,
+     "title": "cargo test coverage: cache after save, external change, missing file",
+     "status": "done",
+     "dependencies": []
+    },
+    {
+     "id": 497.3,
+     "title": "documentation: cache design and cross-process behaviour documented on CachedUsageStats",
+     "status": "done",
+     "dependencies": []
+    }
+   ]
   }
  ]
 }
