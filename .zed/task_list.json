@@ -845,6 +845,36 @@
      "dependencies": []
     }
    ]
+  },
+  {
+   "id": 498,
+   "title": "Bump Rust toolchain to 1.101.0 (pin, CI, docs)",
+   "description": "John 2026-12-28: Rust 1.101.0 is out, bump grok-cli. rust-toolchain.toml channel 1.100 to 1.101.0; CI stable/Windows and release workflow pin 1.101.0 instead of floating stable; README badge 1.97+ to 1.101.0+ and setup docs 1.70+ to pinned 1.101.0 (review M13 drift). MSRV unchanged at rust-version 1.85 (Edition 2024 floor); CI MSRV job corrected 1.75 to 1.85 to match.",
+   "status": "done",
+   "dependencies": [],
+   "priority": "medium",
+   "details": "Verified in sandbox with rustc/cargo/clippy 1.101.0. fmt check drift is pre-existing and byte-identical under 1.100.0 and 1.101.0 (1038 diffs, no mass reformat). Clippy and full test results recorded in the PR body against the 1.100 baseline.",
+   "testStrategy": "cargo +1.101.0 fmt --all -- --check compared against 1.100.0 baseline; cargo +1.101.0 clippy --all-targets compared against 1.100.0 baseline warnings; full cargo +1.101.0 test green against baseline 1318 passed / 32 ignored.",
+   "subtasks": [
+    {
+     "id": 498.1,
+     "title": "error checking: distinguish pre-existing fmt/clippy drift from new-toolchain warnings",
+     "status": "done",
+     "dependencies": []
+    },
+    {
+     "id": 498.2,
+     "title": "cargo test coverage: full suite green under 1.101.0",
+     "status": "done",
+     "dependencies": []
+    },
+    {
+     "id": 498.3,
+     "title": "documentation: toolchain version consistent across pin, CI, README badge, setup docs, changelog",
+     "status": "done",
+     "dependencies": []
+    }
+   ]
   }
  ]
 }

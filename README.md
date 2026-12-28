@@ -2,7 +2,7 @@
 
 [![Build Status](https://img.shields.io/badge/build-passing-brightgreen.svg)](https://github.com/micro-tech/grok-cli)
 [![License: Custom](https://img.shields.io/badge/License-Custom%20Non--Commercial-blue.svg)](LICENSE)
-[![Rust](https://img.shields.io/badge/rust-1.97%2B%20(Edition%202024)-orange.svg)](https://www.rust-lang.org)
+[![Rust](https://img.shields.io/badge/rust-1.101.0%2B%20(Edition%202024)-orange.svg)](https://www.rust-lang.org)
 
 A powerful command-line interface for interacting with Grok AI via X API, featuring a beautiful interactive experience inspired by Gemini CLI.
 

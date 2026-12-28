@@ -9,31 +9,34 @@ env:
 
 jobs:
   msrv:
-    name: MSRV (1.75)
+    name: MSRV (1.85)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4  # v4 (Node 24 compatible)
-      - uses: dtolnay/rust-toolchain@1.75
+      - uses: dtolnay/rust-toolchain@1.85
       - run: cargo check
       - run: cargo test
 
   stable:
-    name: Stable
+    name: Stable (1.101.0)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4  # v4 (Node 24 compatible)
       - uses: dtolnay/rust-toolchain@stable
         with:
+          toolchain: 1.101.0
           components: rustfmt, clippy
       - run: cargo check
       - run: cargo test
       - run: cargo clippy -- -D warnings || true  # non-blocking for now
 
   windows:
-    name: Windows (stable)
+    name: Windows (1.101.0)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4  # v4 (Node 24 compatible)
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.101.0
       - run: cargo check
       - run: cargo test -- --quiet

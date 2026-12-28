@@ -11,6 +11,17 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Rust 1.101.0 toolchain bump (task 498, 2026-12-28)
+
+- `rust-toolchain.toml` channel moved from 1.100 to 1.101.0; CI stable and
+  Windows jobs and the release workflow now pin 1.101.0 explicitly instead
+  of floating on stable. README badge corrected from 1.97+ to 1.101.0+ and
+  setup docs from 1.70+ to the pinned 1.101.0 (review M13 drift).
+- MSRV unchanged: `Cargo.toml` `rust-version` stays 1.85 (Edition 2024
+  floor); nothing in the code or the new toolchain requires raising it.
+  The CI MSRV job was corrected from 1.75 to 1.85 to match that floor —
+  1.75 predates Edition 2024 and could never build this tree.
+
 ### Speed batch: targeted HOH tests + cached usage stats (review M1+M4, tasks 496–497, 2026-12-26)
 
 - **M1 — HOH iterations no longer run the full test suite.** The testing

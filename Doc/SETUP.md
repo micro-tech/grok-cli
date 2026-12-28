@@ -58,7 +58,7 @@ grok-cli/
 ## 🚀 Quick Start
 
 ### 1. Prerequisites
-- **Rust 1.70+**: [Install Rust](https://rustup.rs/)
+- **Rust 1.101.0** (pinned in `rust-toolchain.toml`): [Install Rust](https://rustup.rs/)
 - **X API Access**: [Get your API key](https://developer.twitter.com/en/portal/dashboard)
 
 ### 2. Build the Project

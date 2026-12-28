@@ -28,7 +28,7 @@ cargo test
 cargo clippy
 ```
 
-Ensure you have Rust 1.70+ installed. For more setup details, refer to [SETUP.md](SETUP.md).
+Ensure you have Rust 1.101.0 installed (pinned in `rust-toolchain.toml`). For more setup details, refer to [SETUP.md](SETUP.md).
 
 ## Coding Guidelines
 
