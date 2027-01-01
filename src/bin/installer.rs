@@ -1,8 +1,13 @@
 use colored::*;
+#[cfg(windows)]
 use std::env;
+#[cfg(windows)]
 use std::fs;
+#[cfg(windows)]
 use std::io::{self, Write};
+#[cfg(windows)]
 use std::path::{Path, PathBuf};
+#[cfg(windows)]
 use std::process::Command;
 
 #[cfg(windows)]
@@ -10,6 +15,7 @@ use winreg::RegKey;
 #[cfg(windows)]
 use winreg::enums::*;
 
+#[cfg(windows)]
 fn find_project_root() -> Option<PathBuf> {
     let mut current = env::current_dir().ok()?;
     loop {
@@ -23,6 +29,7 @@ fn find_project_root() -> Option<PathBuf> {
     None
 }
 
+#[cfg(windows)]
 fn get_version(root_dir: &Path) -> String {
     let cargo_toml = root_dir.join("Cargo.toml");
     if let Ok(content) = fs::read_to_string(&cargo_toml) {

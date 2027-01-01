@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 // - High-level v2 session builders (create/resume/fork, cloneable handles, session-wide cancel)
 // - Unstable v2 features (planning, provider selection, etc.)
 //
-// We continue to use `agent_client_protocol::schema::v1` (the stable surface in 2.1.0)
+// We continue to use `agent_client_protocol::v1::schema` (the stable surface in 2.1.0)
 // while extending with our own types where the crate is still conservative.
 // ---------------------------------------------------------------------------
 // NOTE: We do NOT yet replace types that are EXTEND or have serde differences.
@@ -28,7 +28,7 @@ use serde_json::{json, Value};
 // NOT replaced (same reasons as before + 2.1.0 schema differences):
 //   StopReason, ToolCall*, ContentBlock*, SessionNotification*, SessionId, etc.
 // ---------------------------------------------------------------------------
-pub use agent_client_protocol::schema::v1::{
+pub use agent_client_protocol::v1::schema::{
     // Group 2 — Slash-command advertisement types
     AvailableCommand,
     AvailableCommandInput,

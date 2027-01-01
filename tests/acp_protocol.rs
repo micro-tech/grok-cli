@@ -134,12 +134,19 @@ async fn test_session_list() {
             .ok();
     });
 
+    // ACP 5.x enforces initialize before session/list.
     send(
         &mut cw,
-        &json!({"jsonrpc":"2.0","id":1,"method":"session/list","params":{}}),
+        &json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1}}),
     )
     .await;
-    let r = recv_id(&mut cr, 1).await;
+    let _ = recv_id(&mut cr, 1).await;
+    send(
+        &mut cw,
+        &json!({"jsonrpc":"2.0","id":2,"method":"session/list","params":{}}),
+    )
+    .await;
+    let r = recv_id(&mut cr, 2).await;
     assert!(r["error"].is_null(), "session/list error: {r}");
     assert!(r["result"]["sessions"].is_array(), "no sessions array: {r}");
 }

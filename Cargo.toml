@@ -60,12 +60,11 @@ clap = { version = "4.6.7", features = ["derive", "env"] }
 # Error handling
 anyhow = "1.0"
 thiserror = "2.0.21"
-agent-client-protocol = "2.2.0"
+agent-client-protocol = "5.10.0"
 tokio-util = { version = "0.7.19", features = ["compat"] }
 # Environment variable loading
 dotenvy = "0.15"
 # Configuration
-config = "0.15"
 # Logging
 tracing = "0.1"
 tracing-subscriber = { version = "0.3.23", features = [
@@ -106,7 +105,6 @@ terminal_size = "0.4"
 toml = "1.1.6"
 
 # Terminal detection
-is-terminal = "0.4"
 ratatui = "0.30"
 crossterm = "0.29"
 glob = "0.3"

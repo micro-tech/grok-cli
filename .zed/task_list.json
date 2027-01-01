@@ -723,7 +723,7 @@
    "id": 494,
    "title": "Warning-free bar: clean up 20 warnings on PreRelese (bench black_box deprecation + installer dead code)",
    "description": "Nightly Quartermaster 2026-11-18 found `cargo check --all-targets` and `cargo build` passing but NOT warning-free on PreRelese 49b3bf1: 16x deprecated `criterion::black_box` in benches/perf_bench.rs (import line 11 + 15 use sites; use `std::hint::black_box()` instead) and 4x in src/bin/installer.rs (unused imports `std::io::{self, Write}` line 4 and `std::process::Command` line 6; fns `find_project_root` line 13 and `get_version` line 26 flagged never-used on Linux). Surveyor 1 verified 2026-11-18 by re-running `cargo check --all-targets` (16 + 4 warnings, exact match) and reading the code.",
-   "status": "pending",
+   "status": "done",
    "dependencies": [],
    "priority": "low",
    "details": "CORRECTION to the Quartermaster finding (verified by Surveyor 1, 2026-11-18): `find_project_root` and `get_version` are NOT dead code to delete. `find_project_root` IS called at installer.rs:52 and `get_version` at :53 and :202 \u2014 but every call site sits inside `#[cfg(windows)]` code, so on Linux rustc flags the fns as never-used. Deleting them would break the Windows installer build. The correct fix is `#[cfg(windows)]` gating, matching the pattern already used for every other fn in this file.\n\nCASCADE WARNING (verified by code reading): gating only the two fns is NOT enough. `use std::env` (line 2), `use std::fs` (line 3) and `use std::path::{Path, PathBuf}` (line 5) are used only inside Windows-gated fns or inside the two fns themselves, so once the fns are gated those three imports become unused on Linux too and will raise 3 NEW warnings. Gate all six Windows-only imports AND the two fns with `#[cfg(windows)]`: env, fs, io::{self, Write}, path::{Path, PathBuf}, process::Command, find_project_root, get_version. `use colored::*` stays ungated (main() uses it on all platforms); the winreg imports are already gated.\n\nBench fix: criterion 0.8.2 (Cargo.toml:133) deprecated `criterion::black_box` in favour of `std::hint::black_box` \u2014 same signature, drop-in. Change only the import (line 11: drop `black_box` from the criterion import, add `use std::hint::black_box;`); the 15 use sites are unchanged.\n\nRuled out: NOT a build or test failure \u2014 `cargo test --all-targets` is green (lib 1134 passed / 0 failed / 11 ignored; all targets 0 failed). Bench warnings are newly visible because PR #20 (task 481) repaired the bench so it compiles again; the black_box usage itself is old code. Installer warnings trace to commit e1e2c2b (2026-09-22), present in the Nov 17 HEAD too. Do not touch anything else.",
@@ -732,19 +732,19 @@
     {
      "id": 494.1,
      "title": "Bench: swap criterion::black_box for std::hint::black_box (benches/perf_bench.rs:11)",
-     "status": "pending",
+     "status": "done",
      "dependencies": []
     },
     {
      "id": 494.2,
      "title": "Installer: #[cfg(windows)]-gate the 2 fns + 6 Windows-only imports (src/bin/installer.rs)",
-     "status": "pending",
+     "status": "done",
      "dependencies": []
     },
     {
      "id": 494.3,
      "title": "Verify: check/build 0 warnings (incl. no cascade warnings), tests green",
-     "status": "pending",
+     "status": "done",
      "dependencies": [
       494.1,
       494.2
@@ -756,7 +756,7 @@
    "id": 495,
    "title": "Warning-free bar: remove 2 unused dependencies surfaced by the Rust 1.100 pin (config, is-terminal)",
    "description": "Nightly Quartermaster 2026-11-25 found `cargo check --all-targets` passing but NOT warning-free on PreRelese 0723efe (PR #23, Rust 1.100 pin): 2 NEW manifest warnings vs the 2026-11-24 baseline of 20 - `warning: unused dependency 'config'` (Cargo.toml:69, config 0.15) and `warning: unused dependency 'is-terminal'` (Cargo.toml:110, is-terminal 0.4). Total is now 22 warnings (16 bench black_box + 4 installer + 2 manifest). Both deps are genuinely unused: every `config::` use in the tree is the internal `crate::config` module (src/config/mod.rs defines ConfigSource/RateLimitConfig; lib.rs:41 `pub mod config`), and every `is_terminal` use is `std::io::IsTerminal` or a local variable. No [features] entry pulls either crate, and no `extern crate` reference exists. The warnings only surfaced now because cargo 1.100 reports the unused_dependencies lint - the deps were dead before PR #23, the pin just exposed them. Fix: delete both dep lines from Cargo.toml and commit the Cargo.lock change.",
-   "status": "pending",
+   "status": "done",
    "dependencies": [],
    "priority": "low",
    "details": "495.1 DIAGNOSED 2026-11-25 (Quartermaster nightly run): full `cargo check --all-targets` log at goal hidden_files/2026-11-25/grok-cli-check.log - 22 diagnostics: 16x criterion::black_box (bench, known task 494), 4x installer (known task 494), 2x manifest unused deps (NEW). Verified unused by grep: `config::` hits are all `crate::config` (src/agent/mod.rs, src/mcp/mod.rs, src/rag/mod.rs, src/skills/mod.rs, src/lib.rs:314 all re-export from the internal module); `is_terminal` hits are std::io::IsTerminal (src/cli/commands/health.rs:383, src/workflow/trace_command.rs:141-142) or a local `is_terminal` bool (src/engine/correction.rs:464). Ruled out: NOT a code regression from PR #23 (it touched only rust-toolchain.toml + src/tools/mcp_tools.rs) and NOT a false positive (cargo's unused_dependencies lint only fires when no `use` path resolves to the crate; the internal module shadows the name). Companion task 494 (the other 20 warnings) stays separate - this one is a 2-line Cargo.toml deletion. 495.2 FIX: delete `config = \"0.15\"` (Cargo.toml:69) and `is-terminal = \"0.4\"` (Cargo.toml:110), run `cargo check` so Cargo.lock drops them, commit both files. 495.3 VERIFY: `cargo check --all-targets` shows 20 warnings (back to the 2026-11-24 baseline, all in task 494 scope) and `cargo test` green.",
@@ -765,13 +765,13 @@
     {
      "id": 495.1,
      "title": "Verify unused: confirm no code path references the external config/is-terminal crates",
-     "status": "pending",
+     "status": "done",
      "dependencies": []
     },
     {
      "id": 495.2,
      "title": "Remove both dep lines from Cargo.toml; cargo check to drop them from Cargo.lock",
-     "status": "pending",
+     "status": "done",
      "dependencies": [
       495.1
      ]
@@ -779,7 +779,7 @@
     {
      "id": 495.3,
      "title": "Verify: check shows 20 warnings (494 scope only), tests green",
-     "status": "pending",
+     "status": "done",
      "dependencies": [
       495.2
      ]
@@ -844,6 +844,22 @@
      "status": "done",
      "dependencies": []
     }
+   ]
+  }
+   ,
+  {
+   "id": 498,
+   "title": "ACP dep migration: agent-client-protocol 2.2 to 5.10 (schema::v1 removed, Agent::builder removed)",
+   "description": "John cargo update 2027-01-01: 30 errors, schema::v1 gone and Agent::builder gone in 5.x. Migrate to v1::schema types, Agent.v1(), v1::ConnectionTo/Responder/Dispatch. Crate requires Rust 1.88 (repo rust-version 1.85, John on 1.101).",
+   "status": "done",
+   "dependencies": [],
+   "priority": "high",
+   "details": "Path-only migration, behavior preserved. Also closed tasks 494/495 warning cleanup in same branch per John cleanup ask.",
+   "testStrategy": "cargo check --all-targets 0 warnings; fmt/clippy; full cargo test vs 1318/0/32 baseline.",
+   "subtasks": [
+    {"id": 498.1, "title": "error checking: reproduce 30 errors then check clean", "status": "done", "dependencies": []},
+    {"id": 498.2, "title": "cargo test coverage: full suite vs baseline", "status": "done", "dependencies": []},
+    {"id": 498.3, "title": "documentation: CHANGELOG entry", "status": "done", "dependencies": []}
    ]
   }
  ]
