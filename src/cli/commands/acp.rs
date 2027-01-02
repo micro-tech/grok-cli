@@ -312,7 +312,7 @@ where
     R: tokio::io::AsyncRead + Unpin + Send + 'static,
     W: tokio::io::AsyncWrite + Unpin + Send + 'static,
 {
-    use agent_client_protocol::schema::v1::{
+    use agent_client_protocol::v1::schema::{
         ClientNotification, ClientRequest, InitializeRequest as AcpInitReq,
         InitializeResponse as AcpInitResp, ListSessionsRequest as AcpListReq,
         ListSessionsResponse as AcpListResp, LoadSessionRequest as AcpLoadReq,
@@ -320,9 +320,10 @@ where
         NewSessionResponse as AcpNewResp, PromptRequest as AcpPromptReq,
         PromptResponse as AcpPromptResp,
     };
+    use agent_client_protocol::v1::{ConnectionTo, Dispatch, Responder};
     use agent_client_protocol::{
-        Agent, ByteStreams, Client, ConnectionTo, Dispatch, Responder, on_receive_dispatch,
-        on_receive_notification, on_receive_request,
+        Agent, ByteStreams, Client, on_receive_dispatch, on_receive_notification,
+        on_receive_request,
     };
     use std::sync::atomic::{AtomicBool, Ordering};
     use tokio_util::compat::{TokioAsyncReadCompatExt, TokioAsyncWriteCompatExt};
@@ -343,7 +344,7 @@ where
     let transport = ByteStreams::new(writer.compat_write(), reader.compat());
 
     let r = Agent
-        .builder()
+        .v1()
         .name("grok-cli")
         // ── initialize ────────────────────────────────────────────────────────
         .on_receive_request(
@@ -554,10 +555,10 @@ where
 // ---------------------------------------------------------------------------
 
 fn send_available_commands_update_cx(
-    cx: &agent_client_protocol::ConnectionTo<agent_client_protocol::Client>,
+    cx: &agent_client_protocol::v1::ConnectionTo<agent_client_protocol::Client>,
     session_id: &str,
 ) -> Result<()> {
-    use agent_client_protocol::schema::v1::{
+    use agent_client_protocol::v1::schema::{
         SessionId as CrateSessionId, SessionNotification as CrateNotif,
         SessionUpdate as CrateUpdate,
     };
@@ -609,7 +610,7 @@ fn is_crate_compatible(notif: &SessionNotification) -> bool {
 
 fn local_notif_to_crate(
     local: &SessionNotification,
-) -> Result<agent_client_protocol::schema::v1::SessionNotification> {
+) -> Result<agent_client_protocol::v1::schema::SessionNotification> {
     let json = serde_json::to_value(local).map_err(|e| anyhow!("serialize local notif: {e}"))?;
     serde_json::from_value(json).map_err(|e| anyhow!("deserialize crate notif: {e}"))
 }
@@ -621,7 +622,7 @@ fn local_notif_to_crate(
 /// compatible variant fails to round-trip (which would indicate a real bug).
 fn send_session_notif(
     notif: &SessionNotification,
-    cx: &agent_client_protocol::ConnectionTo<agent_client_protocol::Client>,
+    cx: &agent_client_protocol::v1::ConnectionTo<agent_client_protocol::Client>,
 ) {
     if !is_crate_compatible(notif) {
         // Extension variant — the crate doesn't know about it.  This is
@@ -659,9 +660,11 @@ fn is_transient_network_error(lower: &str) -> bool {
 // ---------------------------------------------------------------------------
 
 async fn handle_session_prompt_v2(
-    req: agent_client_protocol::schema::v1::PromptRequest,
-    responder: agent_client_protocol::Responder<agent_client_protocol::schema::v1::PromptResponse>,
-    cx: agent_client_protocol::ConnectionTo<agent_client_protocol::Client>,
+    req: agent_client_protocol::v1::schema::PromptRequest,
+    responder: agent_client_protocol::v1::Responder<
+        agent_client_protocol::v1::schema::PromptResponse,
+    >,
+    cx: agent_client_protocol::v1::ConnectionTo<agent_client_protocol::Client>,
     agent: Arc<GrokAcpAgent>,
 ) -> std::result::Result<(), agent_client_protocol::Error> {
     // Convert the crate's PromptRequest → our local type via JSON serde.
@@ -702,8 +705,8 @@ async fn handle_session_prompt_v2(
 
     if message_text.is_empty() {
         responder
-            .respond(agent_client_protocol::schema::v1::PromptResponse::new(
-                agent_client_protocol::schema::v1::StopReason::EndTurn,
+            .respond(agent_client_protocol::v1::schema::PromptResponse::new(
+                agent_client_protocol::v1::schema::StopReason::EndTurn,
             ))
             .map_err(|e| agent_client_protocol::Error::new(-32603, e.to_string()))?;
         return Ok(());
@@ -738,8 +741,8 @@ async fn handle_session_prompt_v2(
                         ));
                         send_session_notif(&SessionNotification::new(session_id.clone(), update), &cx);
                         let r = responder
-                            .respond(agent_client_protocol::schema::v1::PromptResponse::new(
-                                agent_client_protocol::schema::v1::StopReason::EndTurn,
+                            .respond(agent_client_protocol::v1::schema::PromptResponse::new(
+                                agent_client_protocol::v1::schema::StopReason::EndTurn,
                             ))
                             .map_err(|e| agent_client_protocol::Error::new(-32603, e.to_string()));
                         return r;
@@ -752,8 +755,8 @@ async fn handle_session_prompt_v2(
                 let notif = SessionNotification::new(session_id.clone(), update);
                 send_session_notif(&notif, &cx);
                 let r = responder
-                    .respond(agent_client_protocol::schema::v1::PromptResponse::new(
-                        agent_client_protocol::schema::v1::StopReason::EndTurn,
+                    .respond(agent_client_protocol::v1::schema::PromptResponse::new(
+                        agent_client_protocol::v1::schema::StopReason::EndTurn,
                     ))
                     .map_err(|e| agent_client_protocol::Error::new(-32603, e.to_string()));
                 agent.save_session_to_disk(&session_id).await.ok();
@@ -781,8 +784,8 @@ async fn handle_session_prompt_v2(
             // can block on a read-lock if another request holds the write lock, and we
             // must not delay the PromptResponse while that resolves.
             let r = responder
-                .respond(agent_client_protocol::schema::v1::PromptResponse::new(
-                    agent_client_protocol::schema::v1::StopReason::EndTurn,
+                .respond(agent_client_protocol::v1::schema::PromptResponse::new(
+                    agent_client_protocol::v1::schema::StopReason::EndTurn,
                 ))
                 .map_err(|e| agent_client_protocol::Error::new(-32603, e.to_string()));
             agent.save_session_to_disk(&session_id).await.ok();
@@ -819,8 +822,8 @@ async fn handle_session_prompt_v2(
                     }
 
                     let r = responder
-                        .respond(agent_client_protocol::schema::v1::PromptResponse::new(
-                            agent_client_protocol::schema::v1::StopReason::EndTurn,
+                        .respond(agent_client_protocol::v1::schema::PromptResponse::new(
+                            agent_client_protocol::v1::schema::StopReason::EndTurn,
                         ))
                         .map_err(|e| agent_client_protocol::Error::new(-32603, e.to_string()));
                     return r;
@@ -834,8 +837,8 @@ async fn handle_session_prompt_v2(
             send_session_notif(&notif, &cx);
             // Same rationale: send PromptResponse before the potentially-blocked disk save.
             let r = responder
-                .respond(agent_client_protocol::schema::v1::PromptResponse::new(
-                    agent_client_protocol::schema::v1::StopReason::EndTurn,
+                .respond(agent_client_protocol::v1::schema::PromptResponse::new(
+                    agent_client_protocol::v1::schema::StopReason::EndTurn,
                 ))
                 .map_err(|e| agent_client_protocol::Error::new(-32603, e.to_string()));
             agent.save_session_to_disk(&session_id).await.ok();
@@ -873,8 +876,8 @@ async fn handle_session_prompt_v2(
                 send_session_notif(&notif, &cx);
 
                 let r = responder
-                    .respond(agent_client_protocol::schema::v1::PromptResponse::new(
-                        agent_client_protocol::schema::v1::StopReason::EndTurn,
+                    .respond(agent_client_protocol::v1::schema::PromptResponse::new(
+                        agent_client_protocol::v1::schema::StopReason::EndTurn,
                     ))
                     .map_err(|e| agent_client_protocol::Error::new(-32603, e.to_string()));
                 return r;
@@ -888,8 +891,8 @@ async fn handle_session_prompt_v2(
                 send_session_notif(&notif, &cx);
 
                 let r = responder
-                    .respond(agent_client_protocol::schema::v1::PromptResponse::new(
-                        agent_client_protocol::schema::v1::StopReason::EndTurn,
+                    .respond(agent_client_protocol::v1::schema::PromptResponse::new(
+                        agent_client_protocol::v1::schema::StopReason::EndTurn,
                     ))
                     .map_err(|e| agent_client_protocol::Error::new(-32603, e.to_string()));
                 return r;
@@ -913,8 +916,8 @@ async fn handle_session_prompt_v2(
             )));
             send_session_notif(&SessionNotification::new(session_id.clone(), update), &cx);
             let r = responder
-                .respond(agent_client_protocol::schema::v1::PromptResponse::new(
-                    agent_client_protocol::schema::v1::StopReason::EndTurn,
+                .respond(agent_client_protocol::v1::schema::PromptResponse::new(
+                    agent_client_protocol::v1::schema::StopReason::EndTurn,
                 ))
                 .map_err(|e| agent_client_protocol::Error::new(-32603, e.to_string()));
             agent.save_session_to_disk(&session_id).await.ok();
@@ -934,8 +937,8 @@ async fn handle_session_prompt_v2(
     // sessions read-lock (if another request holds the write lock), and we must
     // not delay the PromptResponse while that resolves.
     let r = responder
-        .respond(agent_client_protocol::schema::v1::PromptResponse::new(
-            agent_client_protocol::schema::v1::StopReason::EndTurn,
+        .respond(agent_client_protocol::v1::schema::PromptResponse::new(
+            agent_client_protocol::v1::schema::StopReason::EndTurn,
         ))
         .map_err(|e| agent_client_protocol::Error::new(-32603, e.to_string()));
     agent.save_session_to_disk(&session_id).await.ok();
@@ -949,7 +952,7 @@ async fn run_ai_and_collect(
     agent: &Arc<GrokAcpAgent>,
     session_id: &SessionId,
     message: &str,
-    cx: &agent_client_protocol::ConnectionTo<agent_client_protocol::Client>,
+    cx: &agent_client_protocol::v1::ConnectionTo<agent_client_protocol::Client>,
     repush: bool,
 ) -> Result<String> {
     let (perm_bridge, mut perm_rx) = PermissionBridge::new();
@@ -1284,7 +1287,7 @@ async fn handle_builtin_result(
 // ---------------------------------------------------------------------------
 
 async fn handle_client_notification_v2(
-    notif: agent_client_protocol::schema::v1::ClientNotification,
+    notif: agent_client_protocol::v1::schema::ClientNotification,
     agent: &GrokAcpAgent,
 ) {
     // Serialize to Value so we can inspect method-agnostic fields
@@ -1331,18 +1334,18 @@ async fn handle_client_notification_v2(
 /// session/load) now have dedicated typed handlers, so reaching here means an
 /// unrecognised standard-looking method was sent — return method-not-found.
 async fn handle_extension_dispatch(
-    msg: agent_client_protocol::Dispatch<
-        agent_client_protocol::schema::v1::ClientRequest,
-        agent_client_protocol::schema::v1::ClientNotification,
+    msg: agent_client_protocol::v1::Dispatch<
+        agent_client_protocol::v1::schema::ClientRequest,
+        agent_client_protocol::v1::schema::ClientNotification,
     >,
-    _cx: agent_client_protocol::ConnectionTo<agent_client_protocol::Client>,
+    _cx: agent_client_protocol::v1::ConnectionTo<agent_client_protocol::Client>,
     agent: Arc<GrokAcpAgent>,
 ) -> std::result::Result<(), agent_client_protocol::Error> {
-    use agent_client_protocol::Dispatch;
+    use agent_client_protocol::v1::Dispatch;
 
     // Helper to call a handler and respond with its JSON result (best effort).
     async fn respond_with_handler_result(
-        responder: agent_client_protocol::Responder<serde_json::Value>,
+        responder: agent_client_protocol::v1::Responder<serde_json::Value>,
         fut: impl std::future::Future<Output = anyhow::Result<serde_json::Value>>,
     ) -> std::result::Result<(), agent_client_protocol::Error> {
         let val = fut.await.unwrap_or_else(|_| json!({ "ok": true }));

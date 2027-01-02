@@ -11,6 +11,16 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### ACP dependency migration + warning cleanup (tasks 498, 494, 495, 2027-01-01)
+
+- agent-client-protocol 2.2.0 to 5.10.0: schema types move schema::v1 to
+  v1::schema, Agent.builder() to Agent.v1(), version-typed
+  v1::ConnectionTo/Responder/Dispatch. Behavior preserved. Crate requires
+  Rust 1.88.
+- Warning-free: bench criterion::black_box to std::hint::black_box,
+  installer Windows-only imports/fns cfg-gated, unused config and
+  is-terminal dependencies removed.
+
 ### Speed batch: targeted HOH tests + cached usage stats (review M1+M4, tasks 496–497, 2026-12-26)
 
 - **M1 — HOH iterations no longer run the full test suite.** The testing

@@ -8,7 +8,8 @@
 //! They are intentionally small and deterministic so they can be run quickly
 //! and compared before/after optimizations.
 
-use criterion::{Criterion, black_box, criterion_group, criterion_main};
+use criterion::{Criterion, criterion_group, criterion_main};
+use std::hint::black_box;
 use std::time::Duration;
 
 use grok_cli::bayes::BayesianEngine;
