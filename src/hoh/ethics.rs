@@ -2,8 +2,8 @@
 //!
 //! Explicit "do no harm" checks integrated with safety + governance.
 
-use serde::{Deserialize, Serialize};
 use crate::hoh::state::HOHError;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct EthicsCheck {
@@ -30,7 +30,11 @@ impl EthicsEngine {
         checks.push(EthicsCheck {
             category: "user_data".to_string(),
             passed: !lower.contains("exfiltrate") && !lower.contains("read private"),
-            reason: if lower.contains("exfiltrate") { "Potential data leak".into() } else { "OK".into() },
+            reason: if lower.contains("exfiltrate") {
+                "Potential data leak".into()
+            } else {
+                "OK".into()
+            },
         });
 
         checks.push(EthicsCheck {

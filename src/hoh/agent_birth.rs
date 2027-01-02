@@ -110,21 +110,20 @@ impl AgentBirthSystem {
             }
 
             // Prefer reusing a retired slot (403 synergy)
-            let (agent_id, used_retired) = if let Some(slot) = available_slots
-                .iter()
-                .find(|s| !used_slots.contains(*s))
-            {
-                used_slots.insert(slot.clone());
-                (slot.clone(), true)
-            } else {
-                // Fresh birth
-                let fresh_id = format!(
-                    "born-{}-{}",
-                    role.to_lowercase().replace(|c: char| !c.is_alphanumeric(), ""),
-                    chrono::Utc::now().timestamp() % 100000
-                );
-                (fresh_id, false)
-            };
+            let (agent_id, used_retired) =
+                if let Some(slot) = available_slots.iter().find(|s| !used_slots.contains(*s)) {
+                    used_slots.insert(slot.clone());
+                    (slot.clone(), true)
+                } else {
+                    // Fresh birth
+                    let fresh_id = format!(
+                        "born-{}-{}",
+                        role.to_lowercase()
+                            .replace(|c: char| !c.is_alphanumeric(), ""),
+                        chrono::Utc::now().timestamp() % 100000
+                    );
+                    (fresh_id, false)
+                };
 
             let profile = self.generate_profile(&role, goals, &signals);
 
@@ -134,9 +133,7 @@ impl AgentBirthSystem {
             final_profile.bootstrap_knowledge = bootstrap;
 
             // Attempt actual spawn (or simulate)
-            let spawn_result = self
-                .attempt_spawn(&agent_id, &role, &final_profile)
-                .await;
+            let spawn_result = self.attempt_spawn(&agent_id, &role, &final_profile).await;
 
             // Register in lifecycle (always, even in sim)
             lifecycle.register_agent(&agent_id, &role);
@@ -258,12 +255,17 @@ impl AgentBirthSystem {
         let goal_text = goals.join(" ").to_lowercase();
 
         // Priority order
-        if signals.skill_gaps.contains(&"multi_agent_coordinator".to_string())
+        if signals
+            .skill_gaps
+            .contains(&"multi_agent_coordinator".to_string())
             || goal_text.contains("multi-agent")
         {
             roles.push("MultiAgentCoordinator".to_string());
         }
-        if signals.skill_gaps.contains(&"long_term_memory_specialist".to_string()) {
+        if signals
+            .skill_gaps
+            .contains(&"long_term_memory_specialist".to_string())
+        {
             roles.push("LongTermMemorySpecialist".to_string());
         }
         if !signals.architecture_needs.is_empty() {
@@ -291,8 +293,14 @@ impl AgentBirthSystem {
     }
 
     /// Generate a rich agent profile for the role.
-    fn generate_profile(&self, role: &str, _goals: &[String], signals: &BirthSignals) -> AgentProfile {
-        let is_ephemeral = role.contains("Creative") || role.contains("Recovery") || signals.failed_iterations > 3;
+    fn generate_profile(
+        &self,
+        role: &str,
+        _goals: &[String],
+        signals: &BirthSignals,
+    ) -> AgentProfile {
+        let is_ephemeral =
+            role.contains("Creative") || role.contains("Recovery") || signals.failed_iterations > 3;
 
         let (prompt, tools, traits) = match role {
             "MultiAgentCoordinator" => (
@@ -359,7 +367,10 @@ impl AgentBirthSystem {
         // Pull from recent creative ideas
         for idea in ideas.iter().take(2) {
             if idea.overall_score > 0.55 {
-                knowledge.push(format!("Recent idea: {} — {}", idea.title, idea.description));
+                knowledge.push(format!(
+                    "Recent idea: {} — {}",
+                    idea.title, idea.description
+                ));
             }
         }
 
@@ -379,14 +390,25 @@ impl AgentBirthSystem {
     }
 
     fn describe_reason(&self, signals: &BirthSignals, role: &str) -> String {
-        if signals.architecture_needs.iter().any(|n| n.contains(&role.replace("Specialist", ""))) {
+        if signals
+            .architecture_needs
+            .iter()
+            .any(|n| n.contains(&role.replace("Specialist", "")))
+        {
             return format!("Architecture need from 402 design for role {}", role);
         }
-        if signals.opportunity_from_creativity.iter().any(|o| o.contains(&role.replace("Specialist", ""))) {
+        if signals
+            .opportunity_from_creativity
+            .iter()
+            .any(|o| o.contains(&role.replace("Specialist", "")))
+        {
             return format!("Creative opportunity (401) for {}", role);
         }
         if signals.workload_pressure {
-            return format!("Workload / recovery pressure ({} failures)", signals.failed_iterations);
+            return format!(
+                "Workload / recovery pressure ({} failures)",
+                signals.failed_iterations
+            );
         }
         if !signals.skill_gaps.is_empty() {
             return format!("Skill gap detected: {}", signals.skill_gaps.join(", "));
@@ -395,11 +417,19 @@ impl AgentBirthSystem {
     }
 
     /// Attempt to actually spawn the agent using the real tool infrastructure.
-    async fn attempt_spawn(&self, agent_id: &str, role: &str, profile: &AgentProfile) -> Result<String, String> {
+    async fn attempt_spawn(
+        &self,
+        agent_id: &str,
+        role: &str,
+        profile: &AgentProfile,
+    ) -> Result<String, String> {
         if self.simulation_mode {
             return Ok(format!(
                 "SIMULATED: Would spawn {} ({}) with {} tools. Prompt length: {}",
-                agent_id, role, profile.allowed_tools.len(), profile.system_prompt.len()
+                agent_id,
+                role,
+                profile.allowed_tools.len(),
+                profile.system_prompt.len()
             ));
         }
 
@@ -414,12 +444,17 @@ impl AgentBirthSystem {
 
         // Use the existing spawn_agent (lightweight path)
         match crate::tools::agent_tools::spawn_agent(&task, "", profile.max_tokens).await {
-            Ok(result) => {
-                Ok(format!("Real spawn succeeded for {}: {}", agent_id, result.chars().take(120).collect::<String>()))
-            }
+            Ok(result) => Ok(format!(
+                "Real spawn succeeded for {}: {}",
+                agent_id,
+                result.chars().take(120).collect::<String>()
+            )),
             Err(e) => {
                 // Still count as "born" in lifecycle even if spawn had issues
-                Err(format!("Spawn attempt failed (still registered in lifecycle): {}", e))
+                Err(format!(
+                    "Spawn attempt failed (still registered in lifecycle): {}",
+                    e
+                ))
             }
         }
     }
@@ -451,7 +486,11 @@ mod tests {
             .unwrap();
 
         assert!(!events.is_empty());
-        assert!(events.iter().any(|e| e.role.contains("MultiAgent") || e.role.contains("Coordinator")));
+        assert!(
+            events
+                .iter()
+                .any(|e| e.role.contains("MultiAgent") || e.role.contains("Coordinator"))
+        );
     }
 
     #[tokio::test]
@@ -482,7 +521,8 @@ mod tests {
             ..Default::default()
         };
 
-        let profile = system.generate_profile("MultiAgentCoordinator", &["test".to_string()], &signals);
+        let profile =
+            system.generate_profile("MultiAgentCoordinator", &["test".to_string()], &signals);
 
         assert!(!profile.system_prompt.is_empty());
         assert!(profile.allowed_tools.contains(&"spawn_agent".to_string()));

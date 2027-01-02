@@ -29,13 +29,13 @@ pub struct ArchitectureProposal {
 /// Types of architectural evolution supported.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum ArchitectureChangeType {
-    LayerExtraction,        // e.g. extract a new hoh/ layer or tool/ sublayer
-    ModuleSplit,            // Split a large module into focused submodules
-    TraitIntroduction,      // Introduce traits for better decoupling
-    DependencyInversion,    // Invert dependencies (e.g. via traits or events)
-    NewAbstraction,         // Introduce a new core abstraction (e.g. AgentEcosystem)
-    SelfRefinement,         // Changes that improve HOH's own internals
-    CrossCuttingConcern,    // Logging, telemetry, governance extraction
+    LayerExtraction,     // e.g. extract a new hoh/ layer or tool/ sublayer
+    ModuleSplit,         // Split a large module into focused submodules
+    TraitIntroduction,   // Introduce traits for better decoupling
+    DependencyInversion, // Invert dependencies (e.g. via traits or events)
+    NewAbstraction,      // Introduce a new core abstraction (e.g. AgentEcosystem)
+    SelfRefinement,      // Changes that improve HOH's own internals
+    CrossCuttingConcern, // Logging, telemetry, governance extraction
 }
 
 /// Risk assessment for architectural proposals.
@@ -68,7 +68,11 @@ impl ArchitectureEvolutionEngine {
     }
 
     /// Preferred constructor when the real project root is known.
-    pub fn new_with_project_root(adapter: TaskListAdapter, simulation_mode: bool, project_root: std::path::PathBuf) -> Self {
+    pub fn new_with_project_root(
+        adapter: TaskListAdapter,
+        simulation_mode: bool,
+        project_root: std::path::PathBuf,
+    ) -> Self {
         Self {
             adapter,
             simulation_mode,
@@ -107,7 +111,11 @@ impl ArchitectureEvolutionEngine {
         }
 
         // 2. Propose new abstraction layers when HOH is evolving (361 batch)
-        if list.tasks.iter().any(|t| t.title.contains("Architecture") || t.title.contains("Self-Refinement") || t.title.contains("361")) {
+        if list.tasks.iter().any(|t| {
+            t.title.contains("Architecture")
+                || t.title.contains("Self-Refinement")
+                || t.title.contains("361")
+        }) {
             let patch = self.create_layer_extraction_patch("hoh/architecture");
             proposals.push(ArchitectureProposal {
                 id: format!("arch-{}", uuid::Uuid::new_v4()),
@@ -154,7 +162,10 @@ impl ArchitectureEvolutionEngine {
         });
 
         // 5. Trait introduction / dependency inversion opportunities (new for richer 361.1)
-        if list.tasks.iter().any(|t| t.details.to_lowercase().contains("agent") || t.details.to_lowercase().contains("profile")) {
+        if list.tasks.iter().any(|t| {
+            t.details.to_lowercase().contains("agent")
+                || t.details.to_lowercase().contains("profile")
+        }) {
             let patch = self.create_trait_introduction_patch("specialized_agents");
             proposals.push(ArchitectureProposal {
                 id: format!("arch-{}", uuid::Uuid::new_v4()),
@@ -171,7 +182,10 @@ impl ArchitectureEvolutionEngine {
         }
 
         // 6. New core abstraction (e.g. ecosystem or strategy)
-        if list.tasks.iter().any(|t| t.title.to_lowercase().contains("long-term") || t.title.to_lowercase().contains("strategy")) {
+        if list.tasks.iter().any(|t| {
+            t.title.to_lowercase().contains("long-term")
+                || t.title.to_lowercase().contains("strategy")
+        }) {
             proposals.push(ArchitectureProposal {
                 id: format!("arch-{}", uuid::Uuid::new_v4()),
                 title: "Introduce LongTermStrategy as first-class HOH abstraction".to_string(),
@@ -188,7 +202,10 @@ impl ArchitectureEvolutionEngine {
 
         // Filter for simulation vs real
         if self.simulation_mode {
-            tracing::info!("ArchitectureEvolutionEngine (361.1): simulation mode — {} proposals generated", proposals.len());
+            tracing::info!(
+                "ArchitectureEvolutionEngine (361.1): simulation mode — {} proposals generated",
+                proposals.len()
+            );
         }
 
         Ok(proposals)
@@ -207,11 +224,15 @@ impl ArchitectureEvolutionEngine {
 
         // Analyze signals from the current task list and known HOH components
         let high_detail_tasks = list.tasks.iter().filter(|t| t.details.len() > 500).count();
-        let high_prio_without_tests = list.tasks.iter()
+        let high_prio_without_tests = list
+            .tasks
+            .iter()
             .filter(|t| t.priority == "high" && t.test_strategy.trim().is_empty())
             .count();
         let many_pending = list.tasks.iter().filter(|t| t.status == "pending").count();
-        let stale_high_prio = list.tasks.iter()
+        let stale_high_prio = list
+            .tasks
+            .iter()
             .filter(|t| t.priority == "high" && t.status == "pending")
             .count();
 
@@ -293,7 +314,10 @@ impl ArchitectureEvolutionEngine {
         // (The method's other proposals are unchanged.)
 
         if self.simulation_mode && !proposals.is_empty() {
-            tracing::info!("SelfRefinement (361.2): generated {} meta-improvement proposals for HOH internals", proposals.len());
+            tracing::info!(
+                "SelfRefinement (361.2): generated {} meta-improvement proposals for HOH internals",
+                proposals.len()
+            );
         }
 
         Ok(proposals)
@@ -336,50 +360,76 @@ impl ArchitectureEvolutionEngine {
     }
 
     /// Very lightweight heuristic based on task titles/details mentioning modules.
-    fn detect_large_modules(&self, list: &crate::hoh::tasklist_adapter::TaskList) -> HashMap<String, usize> {
+    fn detect_large_modules(
+        &self,
+        list: &crate::hoh::tasklist_adapter::TaskList,
+    ) -> HashMap<String, usize> {
         let mut signals: HashMap<String, usize> = HashMap::new();
 
-        let known_large_areas = ["planner", "evolution_engine", "outer_loop", "multi_agent", "agent"];
+        let known_large_areas = [
+            "planner",
+            "evolution_engine",
+            "outer_loop",
+            "multi_agent",
+            "agent",
+        ];
 
         for task in &list.tasks {
-            let text = format!("{} {} {}", task.title, task.description, task.details).to_lowercase();
+            let text =
+                format!("{} {} {}", task.title, task.description, task.details).to_lowercase();
             for area in &known_large_areas {
                 if text.contains(area) {
-                    *signals.entry(area.to_string()).or_insert(0) += task.details.len() + task.title.len();
+                    *signals.entry(area.to_string()).or_insert(0) +=
+                        task.details.len() + task.title.len();
                 }
             }
         }
 
         // Boost some known hotspots
-        if let Some(v) = signals.get_mut("planner") { *v += 800; }
-        if let Some(v) = signals.get_mut("evolution_engine") { *v += 600; }
+        if let Some(v) = signals.get_mut("planner") {
+            *v += 800;
+        }
+        if let Some(v) = signals.get_mut("evolution_engine") {
+            *v += 600;
+        }
 
         signals
     }
 
-    fn detect_self_refinement_opportunities(&self, list: &crate::hoh::tasklist_adapter::TaskList) -> bool {
+    fn detect_self_refinement_opportunities(
+        &self,
+        list: &crate::hoh::tasklist_adapter::TaskList,
+    ) -> bool {
         list.tasks.iter().any(|t| {
-            t.title.to_lowercase().contains("self") ||
-            t.title.to_lowercase().contains("meta") ||
-            t.title.to_lowercase().contains("improve hoh") ||
-            t.details.to_lowercase().contains("recursive")
+            t.title.to_lowercase().contains("self")
+                || t.title.to_lowercase().contains("meta")
+                || t.title.to_lowercase().contains("improve hoh")
+                || t.details.to_lowercase().contains("recursive")
         })
     }
 
     /// Apply a proposal (very high-level — real application goes through patch system + human/approval gate).
     pub async fn apply_proposal(&self, proposal: &ArchitectureProposal) -> Result<(), HOHError> {
         if self.simulation_mode {
-            tracing::info!("ArchitectureEvolutionEngine: simulation — would apply proposal '{}'", proposal.title);
+            tracing::info!(
+                "ArchitectureEvolutionEngine: simulation — would apply proposal '{}'",
+                proposal.title
+            );
             return Ok(());
         }
 
         // In real mode: create tasks, generate patches via inner harness, etc.
         // For now we just validate the proposal is coherent.
         if proposal.risk_level == RiskLevel::Critical {
-            return Err(HOHError::Other("Critical risk proposals require explicit human approval".to_string()));
+            return Err(HOHError::Other(
+                "Critical risk proposals require explicit human approval".to_string(),
+            ));
         }
 
-        tracing::info!("Architecture proposal accepted for further processing: {}", proposal.title);
+        tracing::info!(
+            "Architecture proposal accepted for further processing: {}",
+            proposal.title
+        );
         Ok(())
     }
 
@@ -397,7 +447,10 @@ impl ArchitectureEvolutionEngine {
             .as_secs();
 
         let scratch = crate::hoh::persistence::scratch_dir(&self.project_root);
-        let stub_name = format!("arch_split_{}.rs", module.replace(|c: char| !c.is_alphanumeric(), "_"));
+        let stub_name = format!(
+            "arch_split_{}.rs",
+            module.replace(|c: char| !c.is_alphanumeric(), "_")
+        );
 
         PatchSet {
             id: format!("arch-split-{}", uuid::Uuid::new_v4()),
@@ -415,7 +468,9 @@ impl ArchitectureEvolutionEngine {
                  - Move related types into submodules\n\
                  - Update imports and re-exports\n\
                  (tiny safe stub — real diff generated by autonomous refactoring)",
-                module, module, scratch.join(&stub_name).display()
+                module,
+                module,
+                scratch.join(&stub_name).display()
             ),
             source: "architecture_evolution".to_string(),
             timestamp: now,
@@ -446,7 +501,9 @@ impl ArchitectureEvolutionEngine {
                  - New module with clear public API\n\
                  - Move architecture reasoning logic here\n\
                  (simulation-safe stub for 361.1)",
-                layer, layer.replace('/', "_"), scratch.join(&stub_name).display()
+                layer,
+                layer.replace('/', "_"),
+                scratch.join(&stub_name).display()
             ),
             source: "architecture_evolution".to_string(),
             timestamp: now,
@@ -477,7 +534,10 @@ impl ArchitectureEvolutionEngine {
                  - Define {} trait with core methods\n\
                  - Implement for existing profiles\n\
                  Enables 361.5 specialization and 361.6 evolution.",
-                target, target, scratch.join(&stub_name).display(), target
+                target,
+                target,
+                scratch.join(&stub_name).display(),
+                target
             ),
             source: "architecture_evolution".to_string(),
             timestamp: now,
@@ -512,14 +572,26 @@ mod tests {
         });
         adapter.save(&list).await.unwrap();
 
-        let engine = ArchitectureEvolutionEngine::new_with_project_root(adapter, true, dir.path().to_path_buf());
+        let engine = ArchitectureEvolutionEngine::new_with_project_root(
+            adapter,
+            true,
+            dir.path().to_path_buf(),
+        );
 
         let proposals = engine.propose_evolutions().await.unwrap();
-        assert!(!proposals.is_empty(), "Should generate at least some architectural proposals");
+        assert!(
+            !proposals.is_empty(),
+            "Should generate at least some architectural proposals"
+        );
 
         // At least one should be a module split or layer extraction or self-refinement
         let has_structural = proposals.iter().any(|p| {
-            matches!(p.change_type, ArchitectureChangeType::ModuleSplit | ArchitectureChangeType::LayerExtraction | ArchitectureChangeType::SelfRefinement)
+            matches!(
+                p.change_type,
+                ArchitectureChangeType::ModuleSplit
+                    | ArchitectureChangeType::LayerExtraction
+                    | ArchitectureChangeType::SelfRefinement
+            )
         });
         assert!(has_structural);
     }
@@ -546,7 +618,11 @@ mod tests {
         });
         let _ = adapter.save(&list).await;
 
-        let engine = ArchitectureEvolutionEngine::new_with_project_root(adapter, true, dir.path().to_path_buf());
+        let engine = ArchitectureEvolutionEngine::new_with_project_root(
+            adapter,
+            true,
+            dir.path().to_path_buf(),
+        );
         let proposals = engine.propose_evolutions().await.unwrap_or_default();
 
         for proposal in &proposals {
@@ -558,12 +634,25 @@ mod tests {
                         // It's acceptable to *mention* the intended real target in the diff_summary,
                         // but files_changed for the actual stub artifact must be under scratch.
                         // We allow the "intended" src paths only if a scratch path is also present for this stub.
-                        let has_scratch = patch.files_changed.iter().any(|p| p.to_lowercase().contains("scratch") || p.to_lowercase().contains(".grok/hoh"));
-                        assert!(has_scratch, "HOH hygiene violation: patch files_changed contains src/.zed path without corresponding scratch entry: {}", file);
+                        let has_scratch = patch.files_changed.iter().any(|p| {
+                            p.to_lowercase().contains("scratch")
+                                || p.to_lowercase().contains(".grok/hoh")
+                        });
+                        assert!(
+                            has_scratch,
+                            "HOH hygiene violation: patch files_changed contains src/.zed path without corresponding scratch entry: {}",
+                            file
+                        );
                     }
                     // Stronger: any path that looks like a real write target for a stub must be under .grok/hoh
-                    if !f.contains("scratch") && !f.contains(".grok/hoh") && (f.contains("src/") || f.contains(".zed/")) {
-                        panic!("HOH hygiene regression: ArchitectureEvolution stub targets forbidden location: {}", file);
+                    if !f.contains("scratch")
+                        && !f.contains(".grok/hoh")
+                        && (f.contains("src/") || f.contains(".zed/"))
+                    {
+                        panic!(
+                            "HOH hygiene regression: ArchitectureEvolution stub targets forbidden location: {}",
+                            file
+                        );
                     }
                 }
             }
@@ -577,15 +666,29 @@ mod tests {
         // needs a streak of verified improvements, no rollback, AND an
         // explicit human approval.
         // No streak, even with approval: no suggestion.
-        assert!(!ArchitectureEvolutionEngine::should_suggest_full_auto(0, false, true));
-        assert!(!ArchitectureEvolutionEngine::should_suggest_full_auto(2, false, true));
+        assert!(!ArchitectureEvolutionEngine::should_suggest_full_auto(
+            0, false, true
+        ));
+        assert!(!ArchitectureEvolutionEngine::should_suggest_full_auto(
+            2, false, true
+        ));
         // Full streak but a rollback: no suggestion.
-        assert!(!ArchitectureEvolutionEngine::should_suggest_full_auto(3, true, true));
-        assert!(!ArchitectureEvolutionEngine::should_suggest_full_auto(5, true, true));
+        assert!(!ArchitectureEvolutionEngine::should_suggest_full_auto(
+            3, true, true
+        ));
+        assert!(!ArchitectureEvolutionEngine::should_suggest_full_auto(
+            5, true, true
+        ));
         // Full streak, no rollback, but no human approval: no suggestion.
-        assert!(!ArchitectureEvolutionEngine::should_suggest_full_auto(3, false, false));
+        assert!(!ArchitectureEvolutionEngine::should_suggest_full_auto(
+            3, false, false
+        ));
         // All three: suggestion allowed.
-        assert!(ArchitectureEvolutionEngine::should_suggest_full_auto(3, false, true));
-        assert!(ArchitectureEvolutionEngine::should_suggest_full_auto(5, false, true));
+        assert!(ArchitectureEvolutionEngine::should_suggest_full_auto(
+            3, false, true
+        ));
+        assert!(ArchitectureEvolutionEngine::should_suggest_full_auto(
+            5, false, true
+        ));
     }
 }

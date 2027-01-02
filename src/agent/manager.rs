@@ -224,9 +224,13 @@ mod tests {
     async fn test_list_filters_by_parent() {
         let manager = AgentManager::new();
         let p1 = manager.spawn("p1", None, None, None, None).await;
-        let _c1 = manager.spawn("c1", Some(p1.clone()), None, None, None).await;
+        let _c1 = manager
+            .spawn("c1", Some(p1.clone()), None, None, None)
+            .await;
         let p2 = manager.spawn("p2", None, None, None, None).await;
-        let _c2 = manager.spawn("c2", Some(p2.clone()), None, None, None).await;
+        let _c2 = manager
+            .spawn("c2", Some(p2.clone()), None, None, None)
+            .await;
 
         let children_of_p1 = manager.list(Some(&p1)).await;
         assert_eq!(children_of_p1.len(), 1);

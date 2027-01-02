@@ -92,7 +92,9 @@ impl HOHSimulator {
             experiments: vec!["experiment-A".to_string()],
             ..Default::default()
         });
-        events.push(SimulationEvent::PlanCreated { goal_count: goals.len() });
+        events.push(SimulationEvent::PlanCreated {
+            goal_count: goals.len(),
+        });
         events.push(SimulationEvent::PhaseTransition {
             from: "Planning".to_string(),
             to: "Executing".to_string(),
@@ -127,7 +129,10 @@ impl HOHSimulator {
         // Deterministic: fail every 3rd iteration based on seed
         let test_passed = (iteration + self.config.seed) % 3 != 0;
         let failures = if test_passed { 0 } else { 2 };
-        events.push(SimulationEvent::TestRun { passed: test_passed, failures });
+        events.push(SimulationEvent::TestRun {
+            passed: test_passed,
+            failures,
+        });
         events.push(SimulationEvent::PhaseTransition {
             from: "Testing".to_string(),
             to: "Evaluating".to_string(),
@@ -221,8 +226,7 @@ mod tests {
         let mut sim = HOHSimulator::new(SimulationConfig::default());
         let state = sim.run_simulation(1).await;
         assert_eq!(state.status, IterationStatus::Completed);
-        assert!(state.summary.is_some
-());
+        assert!(state.summary.is_some());
         assert!(!state.patches.is_empty());
         assert!(!state.evaluations.is_empty());
     }
@@ -241,15 +245,14 @@ mod tests {
 
     #[tokio::test]
     async fn test_simulation_deterministic_with_seed() {
-        let cfg = SimulationConfig { seed: 99
-, ..Default::default() };
+        let cfg = SimulationConfig {
+            seed: 99,
+            ..Default::default()
+        };
         let mut a = HOHSimulator::new(cfg.clone());
         let mut b = HOHSimulator::new(cfg);
         let sa = a.run_simulation(5).await;
         let sb = b.run_simulation(5).await;
-        assert_eq!(
-            sa.evaluations[0].helix_score,
-            sb.evaluations[0].helix_score
-        );
+        assert_eq!(sa.evaluations[0].helix_score, sb.evaluations[0].helix_score);
     }
 }

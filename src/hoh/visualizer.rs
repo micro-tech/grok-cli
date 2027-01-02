@@ -13,12 +13,12 @@ fn divider(ch: char) -> String {
 
 fn status_icon(s: &IterationStatus) -> &'static str {
     match s {
-        IterationStatus::Planning   => "📋",
-        IterationStatus::Executing  => "⚙️ ",
-        IterationStatus::Testing    => "🧪",
+        IterationStatus::Planning => "📋",
+        IterationStatus::Executing => "⚙️ ",
+        IterationStatus::Testing => "🧪",
         IterationStatus::Evaluating => "📊",
-        IterationStatus::Completed  => "✅",
-        IterationStatus::Failed     => "❌",
+        IterationStatus::Completed => "✅",
+        IterationStatus::Failed => "❌",
     }
 }
 
@@ -80,7 +80,10 @@ pub fn render_iteration(state: &IterationState) -> String {
         out.push_str("  (not yet evaluated)\n");
     } else {
         for (i, e) in state.evaluations.iter().enumerate() {
-            let helix = e.helix_score.map(|s| format!("{:.3}", s)).unwrap_or_else(|| "N/A".to_string());
+            let helix = e
+                .helix_score
+                .map(|s| format!("{:.3}", s))
+                .unwrap_or_else(|| "N/A".to_string());
             let test = match e.test_passed {
                 Some(true) => "PASS",
                 Some(false) => "FAIL",
@@ -88,7 +91,10 @@ pub fn render_iteration(state: &IterationState) -> String {
             };
             out.push_str(&format!(
                 "  [{}] helix={} tests={} patches={}\n",
-                i + 1, helix, test, e.patch_count
+                i + 1,
+                helix,
+                test,
+                e.patch_count
             ));
         }
     }

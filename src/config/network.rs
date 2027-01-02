@@ -44,10 +44,16 @@ pub struct NetworkConfig {
     pub prompt_cache_enabled: bool,
 }
 
-fn default_prompt_cache_enabled() -> bool { true }
+fn default_prompt_cache_enabled() -> bool {
+    true
+}
 
-fn default_max_retries() -> u32 { 5 }
-fn default_jitter_ms() -> u64 { 500 }
+fn default_max_retries() -> u32 {
+    5
+}
+fn default_jitter_ms() -> u64 {
+    500
+}
 
 impl Default for NetworkConfig {
     fn default() -> Self {

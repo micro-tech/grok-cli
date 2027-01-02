@@ -862,10 +862,12 @@ mod tests {
     fn revise_plan_allows_exactly_max_revisions() {
         let mut s = ReasoningEngineState::new().with_max_revisions(2);
 
-        s.revise_plan(vec![PlanStep::new("r1", StepAction::NoOp)]).unwrap();
+        s.revise_plan(vec![PlanStep::new("r1", StepAction::NoOp)])
+            .unwrap();
         assert_eq!(s.revision_count, 1);
 
-        s.revise_plan(vec![PlanStep::new("r2", StepAction::NoOp)]).unwrap();
+        s.revise_plan(vec![PlanStep::new("r2", StepAction::NoOp)])
+            .unwrap();
         assert_eq!(s.revision_count, 2);
 
         // Third attempt must fail

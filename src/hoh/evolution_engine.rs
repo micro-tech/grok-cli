@@ -28,7 +28,10 @@ impl TaskEvolutionEngine {
 
     /// Analyze the current task list and propose a set of safe mutations.
     /// Enhanced with OKF awareness (327.8), Helix feedback hooks (327.9), and better heuristics.
-    pub async fn propose_evolutions(&self, recent_helix_score: Option<f32>) -> Result<Vec<TaskMutation>, HOHError> {
+    pub async fn propose_evolutions(
+        &self,
+        recent_helix_score: Option<f32>,
+    ) -> Result<Vec<TaskMutation>, HOHError> {
         let list = self.adapter.load().await?;
         let _graph = self.adapter.build_dependency_graph().await?;
         let mut proposals = Vec::new();
@@ -53,7 +56,10 @@ impl TaskEvolutionEngine {
         // Low score → elevate remediation-focused tasks (test, fix, debug, quality).
         if let Some(score) = recent_helix_score {
             let clamped = score.clamp(0.0, 1.0);
-            tracing::info!("HOH Evolution (327.9): applying Helix score {:.2} to task list sync", clamped);
+            tracing::info!(
+                "HOH Evolution (327.9): applying Helix score {:.2} to task list sync",
+                clamped
+            );
 
             if clamped < 0.5 {
                 // Poor evaluation: boost tasks that look like they can remediate issues
@@ -65,8 +71,12 @@ impl TaskEvolutionEngine {
                             task.description.to_lowercase(),
                             task.details.to_lowercase()
                         );
-                        if text.contains("test") || text.contains("fix") || text.contains("debug")
-                            || text.contains("quality") || text.contains("fail") || text.contains("error")
+                        if text.contains("test")
+                            || text.contains("fix")
+                            || text.contains("debug")
+                            || text.contains("quality")
+                            || text.contains("fail")
+                            || text.contains("error")
                             || text.contains("regression")
                         {
                             proposals.push(TaskMutation::SetPriority {
@@ -83,14 +93,19 @@ impl TaskEvolutionEngine {
                         }
                     }
                 }
-                tracing::info!("HOH Evolution (327.9): low helix — proposed priority boosts for remediation tasks");
+                tracing::info!(
+                    "HOH Evolution (327.9): low helix — proposed priority boosts for remediation tasks"
+                );
             } else if clamped >= 0.75 {
                 // Strong evaluation: promote a few well-specified pending tasks to keep momentum
                 let mut promoted = 0usize;
                 for task in &list.tasks {
-                    if promoted >= 2 { break; }
+                    if promoted >= 2 {
+                        break;
+                    }
                     if task.status == "pending" && task.priority == "medium" {
-                        let has_good_definition = !task.test_strategy.trim().is_empty() && task.details.len() > 60;
+                        let has_good_definition =
+                            !task.test_strategy.trim().is_empty() && task.details.len() > 60;
                         if has_good_definition {
                             proposals.push(TaskMutation::SetPriority {
                                 task_id: task.id,
@@ -101,20 +116,26 @@ impl TaskEvolutionEngine {
                     }
                 }
                 if promoted > 0 {
-                    tracing::info!("HOH Evolution (327.9): high helix — promoted {} well-defined tasks", promoted);
+                    tracing::info!(
+                        "HOH Evolution (327.9): high helix — promoted {} well-defined tasks",
+                        promoted
+                    );
                 }
             }
         }
 
         // 1. Promote high-value pending tasks that have good test strategies
         for task in &list.tasks {
-            if task.status == "pending" && task.priority != "high"
-                && !task.test_strategy.is_empty() && task.test_strategy.len() > 30 {
-                    proposals.push(TaskMutation::SetPriority {
-                        task_id: task.id,
-                        new_priority: "high".to_string(),
-                    });
-                }
+            if task.status == "pending"
+                && task.priority != "high"
+                && !task.test_strategy.is_empty()
+                && task.test_strategy.len() > 30
+            {
+                proposals.push(TaskMutation::SetPriority {
+                    task_id: task.id,
+                    new_priority: "high".to_string(),
+                });
+            }
         }
 
         // 2. Split overly large tasks - 327.10 Auto-Expansion (SKILL.md style)
@@ -149,7 +170,10 @@ impl TaskEvolutionEngine {
         for task in &list.tasks {
             if task.priority == "low" && task.status == "pending" {
                 let title_lower = task.title.to_lowercase();
-                if title_lower.contains("deprecated") || title_lower.contains("obsolete") || title_lower.contains("legacy") {
+                if title_lower.contains("deprecated")
+                    || title_lower.contains("obsolete")
+                    || title_lower.contains("legacy")
+                {
                     proposals.push(TaskMutation::SetStatus {
                         task_id: task.id,
                         new_status: "deferred".to_string(),
@@ -184,7 +208,9 @@ impl TaskEvolutionEngine {
         // (We don't mutate OKF directly here; we just improve the task description when relevant)
         for task in &list.tasks {
             let combined = format!("{} {}", task.title, task.details).to_lowercase();
-            if (combined.contains("okf") || combined.contains("knowledge") || combined.contains("bundle"))
+            if (combined.contains("okf")
+                || combined.contains("knowledge")
+                || combined.contains("bundle"))
                 && task.details.len() < 300
                 && task.status == "pending"
             {
@@ -374,11 +400,20 @@ fn generate_better_description(task: &Task) -> String {
 
     // Add outcome-oriented language
     if title.to_lowercase().contains("implement") || title.to_lowercase().contains("add") {
-        format!("{}. Deliver working, tested functionality that matches the acceptance criteria.", base)
+        format!(
+            "{}. Deliver working, tested functionality that matches the acceptance criteria.",
+            base
+        )
     } else if title.to_lowercase().contains("fix") || title.to_lowercase().contains("bug") {
-        format!("{}. Root-cause the issue, implement a minimal correct fix, and prevent regression.", base)
+        format!(
+            "{}. Root-cause the issue, implement a minimal correct fix, and prevent regression.",
+            base
+        )
     } else if title.to_lowercase().contains("refactor") {
-        format!("{}. Improve structure and readability while preserving all observable behavior.", base)
+        format!(
+            "{}. Improve structure and readability while preserving all observable behavior.",
+            base
+        )
     } else {
         base
     }
@@ -486,7 +521,8 @@ fn propose_stalling_and_recovery(list: &TaskList) -> Vec<TaskMutation> {
 
 /// Heuristic: is this task likely stalled?
 fn is_likely_stalled(task: &Task) -> bool {
-    if task.priority == "high" && !task.test_strategy.trim().is_empty() && task.details.len() > 400 {
+    if task.priority == "high" && !task.test_strategy.trim().is_empty() && task.details.len() > 400
+    {
         return false; // high-quality high-prio work is not "stalled"
     }
 
@@ -543,11 +579,7 @@ fn should_prune(task: &Task, all_pending: &[&Task]) -> bool {
     }
 
     let title_l = task.title.to_lowercase();
-    let combined = format!(
-        "{} {} {}",
-        task.title, task.description, task.details
-    )
-    .to_lowercase();
+    let combined = format!("{} {} {}", task.title, task.description, task.details).to_lowercase();
 
     // Strong obsolete / superseded signals
     if title_l.contains("deprecated")
@@ -592,7 +624,8 @@ fn should_prune(task: &Task, all_pending: &[&Task]) -> bool {
     if task.priority == "low"
         && task.details.trim().len() < 30
         && task.subtasks.is_empty()
-        && !title_l.contains("implement") // avoid pruning real work that just hasn't been detailed yet
+        && !title_l.contains("implement")
+    // avoid pruning real work that just hasn't been detailed yet
     {
         return true;
     }
@@ -607,12 +640,16 @@ fn generate_better_test_strategy(task: &Task, title_lower: &str) -> String {
     } else if title_lower.contains("fix") {
         "Failing case is reproduced before the fix. After fix the case passes and no existing tests regress. cargo test passes.".to_string()
     } else if title_lower.contains("refactor") {
-        "All existing tests still pass at 100%. No behavior change observable. cargo clippy clean.".to_string()
+        "All existing tests still pass at 100%. No behavior change observable. cargo clippy clean."
+            .to_string()
     } else if task.test_strategy.trim().is_empty() {
         "Execute relevant tests for the modified area. Verify against the task description. No new warnings from clippy.".to_string()
     } else {
         // upgrade a weak existing one
-        format!("{}. Additionally run full test suite for the affected crate and confirm no regressions.", task.test_strategy)
+        format!(
+            "{}. Additionally run full test suite for the affected crate and confirm no regressions.",
+            task.test_strategy
+        )
     }
 }
 
@@ -714,15 +751,29 @@ mod tests {
 
         assert!(!proposals.is_empty());
         // Should have proposed a split
-        let split = proposals.iter().find(|p| matches!(p, TaskMutation::SplitTask { .. }));
+        let split = proposals
+            .iter()
+            .find(|p| matches!(p, TaskMutation::SplitTask { .. }));
         assert!(split.is_some());
 
         // 327.10: verify the new subtasks are SKILL.md quality (have test_strategy + phased structure)
         if let Some(TaskMutation::SplitTask { new_subtasks, .. }) = split {
-            assert!(new_subtasks.len() >= 3, "auto-expansion should produce at least 3 phases");
-            assert!(new_subtasks.iter().all(|s| !s.test_strategy.trim().is_empty()), "all subtasks must have testStrategy");
+            assert!(
+                new_subtasks.len() >= 3,
+                "auto-expansion should produce at least 3 phases"
+            );
+            assert!(
+                new_subtasks
+                    .iter()
+                    .all(|s| !s.test_strategy.trim().is_empty()),
+                "all subtasks must have testStrategy"
+            );
             assert!(new_subtasks.iter().any(|s| s.title.contains("Analysis")));
-            assert!(new_subtasks.iter().any(|s| s.title.contains("Implementation")));
+            assert!(
+                new_subtasks
+                    .iter()
+                    .any(|s| s.title.contains("Implementation"))
+            );
         }
     }
 
@@ -743,18 +794,32 @@ mod tests {
         let mutations = propose_auto_refinements(&vague);
 
         // Should propose at least description + details + testStrategy improvements
-        assert!(!mutations.is_empty(), "should propose refinements for vague task");
+        assert!(
+            !mutations.is_empty(),
+            "should propose refinements for vague task"
+        );
 
-        let has_desc = mutations.iter().any(|m| matches!(m, TaskMutation::SetDescription { .. }));
-        let has_details = mutations.iter().any(|m| matches!(m, TaskMutation::SetDetails { .. }));
-        let has_ts = mutations.iter().any(|m| matches!(m, TaskMutation::SetTestStrategy { .. }));
+        let has_desc = mutations
+            .iter()
+            .any(|m| matches!(m, TaskMutation::SetDescription { .. }));
+        let has_details = mutations
+            .iter()
+            .any(|m| matches!(m, TaskMutation::SetDetails { .. }));
+        let has_ts = mutations
+            .iter()
+            .any(|m| matches!(m, TaskMutation::SetTestStrategy { .. }));
 
-        assert!(has_desc || has_details || has_ts, "should propose at least one concrete refinement");
+        assert!(
+            has_desc || has_details || has_ts,
+            "should propose at least one concrete refinement"
+        );
 
         // Check that generated content is meaningfully longer / better
         for m in &mutations {
             match m {
-                TaskMutation::SetDescription { new_description, .. } => {
+                TaskMutation::SetDescription {
+                    new_description, ..
+                } => {
                     assert!(new_description.len() > 30);
                 }
                 TaskMutation::SetDetails { new_details, .. } => {
@@ -779,8 +844,8 @@ mod tests {
             id: 77,
             title: "Add user export feature".to_string(),
             description: "".to_string(),
-            details: "Export users.".to_string(),   // intentionally weak
-            test_strategy: "test it".to_string(),   // weak
+            details: "Export users.".to_string(), // intentionally weak
+            test_strategy: "test it".to_string(), // weak
             priority: "high".to_string(),
             status: "pending".to_string(),
             ..Default::default()
@@ -797,7 +862,10 @@ mod tests {
                 || matches!(p, TaskMutation::SetDetails { .. })
                 || matches!(p, TaskMutation::SetTestStrategy { .. })
         });
-        assert!(has_refinement, "Auto-refinement (327.11) should propose improvements for vague tasks");
+        assert!(
+            has_refinement,
+            "Auto-refinement (327.11) should propose improvements for vague tasks"
+        );
     }
 
     // === 327.12 Auto-Pruning Tests ===
@@ -822,7 +890,8 @@ mod tests {
                     id: 11,
                     title: "Implement critical auth flow".to_string(),
                     description: "Add proper auth".to_string(),
-                    details: "Detailed spec here with many paragraphs of requirements...".to_string(),
+                    details: "Detailed spec here with many paragraphs of requirements..."
+                        .to_string(),
                     status: "pending".to_string(),
                     priority: "high".to_string(),
                     ..Default::default()
@@ -873,21 +942,38 @@ mod tests {
         let deferred: Vec<u64> = prunings
             .iter()
             .filter_map(|m| {
-                if let TaskMutation::SetStatus { task_id, new_status } = m {
-                    if new_status == "deferred" { Some(*task_id) } else { None }
+                if let TaskMutation::SetStatus {
+                    task_id,
+                    new_status,
+                } = m
+                {
+                    if new_status == "deferred" {
+                        Some(*task_id)
+                    } else {
+                        None
+                    }
                 } else {
                     None
                 }
             })
             .collect();
 
-        assert!(deferred.contains(&10), "low-substance TODO should be proposed for pruning");
+        assert!(
+            deferred.contains(&10),
+            "low-substance TODO should be proposed for pruning"
+        );
         assert!(deferred.contains(&12), "deprecated/legacy should be pruned");
-        assert!(deferred.contains(&13) || deferred.contains(&14), "duplicates should trigger pruning");
+        assert!(
+            deferred.contains(&13) || deferred.contains(&14),
+            "duplicates should trigger pruning"
+        );
         assert!(deferred.contains(&15), "very low content low-priority task");
 
         // Safety: high priority real work must survive
-        assert!(!deferred.contains(&11), "high priority tasks must never be auto-pruned");
+        assert!(
+            !deferred.contains(&11),
+            "high priority tasks must never be auto-pruned"
+        );
     }
 
     #[tokio::test]
@@ -919,6 +1005,9 @@ mod tests {
             }
         });
 
-        assert!(has_deferral, "Auto-pruning (327.12) should propose deferral for obsolete low-value tasks");
+        assert!(
+            has_deferral,
+            "Auto-pruning (327.12) should propose deferral for obsolete low-value tasks"
+        );
     }
 }

@@ -24,7 +24,11 @@ pub enum RecoveryAction {
     Defer(String),
 }
 
-pub fn plan_recovery(task: &Task, blocked_by: &[u64], failure_reason: Option<&str>) -> RecoveryPlan {
+pub fn plan_recovery(
+    task: &Task,
+    blocked_by: &[u64],
+    failure_reason: Option<&str>,
+) -> RecoveryPlan {
     let mut actions = Vec::new();
     let mut reason = String::new();
 
@@ -35,7 +39,10 @@ pub fn plan_recovery(task: &Task, blocked_by: &[u64], failure_reason: Option<&st
         }
         actions.push(RecoveryAction::AddSubtask {
             title: format!("Unblock task {} — resolve dependency issues", task.id),
-            description: format!("Investigate why tasks {:?} are not progressing and unblock them.", blocked_by),
+            description: format!(
+                "Investigate why tasks {:?} are not progressing and unblock them.",
+                blocked_by
+            ),
         });
     }
 
@@ -45,29 +52,38 @@ pub fn plan_recovery(task: &Task, blocked_by: &[u64], failure_reason: Option<&st
         if text.contains("test") || text.contains("fail") {
             actions.push(RecoveryAction::AddSubtask {
                 title: "Fix failing tests".to_string(),
-                description: format!("Address test failures related to task {}: {}", task.id, fail),
+                description: format!(
+                    "Address test failures related to task {}: {}",
+                    task.id, fail
+                ),
             });
         }
         if text.contains("compile") || text.contains("error") {
-            actions.push(RecoveryAction::SuggestAlternative(
-                format!("Consider a simpler implementation approach for task {} to avoid compile errors", task.id)
-            ));
+            actions.push(RecoveryAction::SuggestAlternative(format!(
+                "Consider a simpler implementation approach for task {} to avoid compile errors",
+                task.id
+            )));
         }
         if text.contains("time") || text.contains("budget") {
-            actions.push(RecoveryAction::Defer(
-                format!("Task {} exceeds time budget — defer to next iteration", task.id)
-            ));
+            actions.push(RecoveryAction::Defer(format!(
+                "Task {} exceeds time budget — defer to next iteration",
+                task.id
+            )));
         }
     }
 
     if actions.is_empty() {
         reason = format!("Task {} stalled without clear cause", task.id);
         actions.push(RecoveryAction::SuggestAlternative(
-            "Break this task into smaller, more achievable subtasks".to_string()
+            "Break this task into smaller, more achievable subtasks".to_string(),
         ));
     }
 
-    RecoveryPlan { task_id: task.id, reason, actions }
+    RecoveryPlan {
+        task_id: task.id,
+        reason,
+        actions,
+    }
 }
 
 #[cfg(test)]
@@ -75,19 +91,31 @@ mod tests {
     use super::*;
 
     fn t(id: u64) -> Task {
-        Task { id, title: format!("Task {}", id), ..Default::default() }
+        Task {
+            id,
+            title: format!("Task {}", id),
+            ..Default::default()
+        }
     }
 
     #[test]
     fn test_blocked_task_gets_escalation_actions() {
         let plan = plan_recovery(&t(5), &[1, 2], None);
         assert!(!plan.actions.is_empty());
-        assert!(plan.actions.iter().any(|a| matches!(a, RecoveryAction::EscalateDependency { .. })));
+        assert!(
+            plan.actions
+                .iter()
+                .any(|a| matches!(a, RecoveryAction::EscalateDependency { .. }))
+        );
     }
 
     #[test]
     fn test_test_failure_gets_fix_subtask() {
         let plan = plan_recovery(&t(3), &[], Some("tests fail in CI"));
-        assert!(plan.actions.iter().any(|a| matches!(a, RecoveryAction::AddSubtask { .. })));
+        assert!(
+            plan.actions
+                .iter()
+                .any(|a| matches!(a, RecoveryAction::AddSubtask { .. }))
+        );
     }
 }

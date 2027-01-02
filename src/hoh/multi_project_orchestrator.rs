@@ -10,9 +10,9 @@
 //!
 //! This is the "outer outer" layer on top of the single-project HOH + MultiAgentOrchestrator.
 
-use crate::hoh::state::HOHError;
 use crate::hoh::cross_project_knowledge::{CrossProjectKnowledgeTransfer, CrossProjectTransfer};
 use crate::hoh::long_term_strategy::LongTermStrategyEngine;
+use crate::hoh::state::HOHError;
 use std::collections::HashMap;
 
 /// Lightweight reference to a project that HOH can orchestrate.
@@ -98,7 +98,10 @@ impl MultiProjectOrchestrator {
         Self {
             simulation_mode,
             projects: HashMap::new(),
-            cross_project_knowledge: CrossProjectKnowledgeTransfer::new(simulation_mode, Some("hoh-multi-project".to_string())),
+            cross_project_knowledge: CrossProjectKnowledgeTransfer::new(
+                simulation_mode,
+                Some("hoh-multi-project".to_string()),
+            ),
             long_term_strategy: LongTermStrategyEngine::new(simulation_mode),
         }
     }
@@ -107,7 +110,11 @@ impl MultiProjectOrchestrator {
     pub fn register_project(&mut self, project: ProjectRef) {
         self.projects.insert(project.id.clone(), project.clone());
         if !self.simulation_mode {
-            tracing::info!("MultiProjectOrchestrator: registered project {} ({})", project.id, project.name);
+            tracing::info!(
+                "MultiProjectOrchestrator: registered project {} ({})",
+                project.id,
+                project.name
+            );
         }
     }
 
@@ -153,7 +160,10 @@ impl MultiProjectOrchestrator {
                 selected.push(3615); // specialized agents
                 selected.push(3617);
             }
-            if goal_text.contains("knowledge") || goal_text.contains("okf") || proj.tags.iter().any(|t| t.contains("knowledge")) {
+            if goal_text.contains("knowledge")
+                || goal_text.contains("okf")
+                || proj.tags.iter().any(|t| t.contains("knowledge"))
+            {
                 selected.push(36111); // cross-project knowledge
             }
             if goal_text.contains("multi") || goal_text.contains("project") {
@@ -165,7 +175,9 @@ impl MultiProjectOrchestrator {
                 selected.push(327);
             }
 
-            result.per_project_selected_tasks.insert(proj.id.clone(), selected);
+            result
+                .per_project_selected_tasks
+                .insert(proj.id.clone(), selected);
         }
 
         // 3. Detect / synthesize cross-project dependencies
@@ -184,7 +196,11 @@ impl MultiProjectOrchestrator {
                 strength: 0.75,
             });
 
-            if request.shared_goals.iter().any(|g| g.to_lowercase().contains("agent")) {
+            if request
+                .shared_goals
+                .iter()
+                .any(|g| g.to_lowercase().contains("agent"))
+            {
                 cross_deps.push(CrossProjectDependency {
                     id: format!("xdep-agent-{}-{}", p0.id, p1.id),
                     from_project: p0.id.clone(),
@@ -201,7 +217,11 @@ impl MultiProjectOrchestrator {
         // 4. Resource allocation (very simple proportional + goal-driven)
         let total_priority: f32 = involved.iter().map(|p| p.priority).sum();
         for proj in &involved {
-            let share = if total_priority > 0.0 { proj.priority / total_priority } else { 1.0 / involved.len() as f32 };
+            let share = if total_priority > 0.0 {
+                proj.priority / total_priority
+            } else {
+                1.0 / involved.len() as f32
+            };
 
             result.resource_allocations.push(ResourceAllocation {
                 project_id: proj.id.clone(),
@@ -240,7 +260,8 @@ impl MultiProjectOrchestrator {
 
         // 6. Inject long-term strategy signals
         let mut strat_suggestions = vec![];
-        self.long_term_strategy.influence_planning(&mut vec![], &mut strat_suggestions);
+        self.long_term_strategy
+            .influence_planning(&mut vec![], &mut strat_suggestions);
 
         result.shared_strategies = strat_suggestions
             .into_iter()
@@ -337,7 +358,8 @@ mod tests {
 
         // Should have produced at least some cross-project artifacts
         assert!(
-            !result.cross_project_dependencies.is_empty() || !result.resource_allocations.is_empty(),
+            !result.cross_project_dependencies.is_empty()
+                || !result.resource_allocations.is_empty(),
             "Should generate cross-project dependencies or allocations"
         );
     }

@@ -32,9 +32,7 @@
 use crate::hoh::state::HOHError;
 use crate::hoh::task_completion_tracker::TaskCompletionTracker;
 use crate::hoh::task_dependency_graph::TaskDependencyGraph;
-use crate::hoh::task_prioritization::{
-    PrioritizationContext, TaskPrioritizationModel,
-};
+use crate::hoh::task_prioritization::{PrioritizationContext, TaskPrioritizationModel};
 use crate::hoh::tasklist_adapter::{Task, TaskList, TaskListAdapter};
 use std::collections::HashSet;
 
@@ -155,10 +153,7 @@ impl TaskSelectionEngine {
     // ── Core selection ──────────────────────────────────────────────────────────
 
     /// Load the task list and run selection with the given config.
-    pub async fn select(
-        &self,
-        config: &SelectionConfig,
-    ) -> Result<Vec<SelectedTask>, HOHError> {
+    pub async fn select(&self, config: &SelectionConfig) -> Result<Vec<SelectedTask>, HOHError> {
         let list = self.adapter.load().await?;
         Ok(self.select_from_list(&list, config))
     }
@@ -223,7 +218,11 @@ impl TaskSelectionEngine {
         let mut selected = self.select(config).await?;
 
         // Get topological order for stable sequencing among equally-scored tasks
-        let topo_order = self.adapter.get_topological_order().await.unwrap_or_default();
+        let topo_order = self
+            .adapter
+            .get_topological_order()
+            .await
+            .unwrap_or_default();
         let topo_pos: std::collections::HashMap<u64, usize> = topo_order
             .into_iter()
             .enumerate()
@@ -452,14 +451,22 @@ mod tests {
             make_task(5, "Waiter C", "low", vec![1]),
         ];
         // Make waiters pending but with deps on task 1
-        for t in &mut tasks[2..] { t.dependencies = vec![1]; }
+        for t in &mut tasks[2..] {
+            t.dependencies = vec![1];
+        }
         let list = list_with(tasks);
-        let config = SelectionConfig { max_tasks: 5, ..Default::default() };
+        let config = SelectionConfig {
+            max_tasks: 5,
+            ..Default::default()
+        };
         let picks = engine.select_from_list(&list, &config);
         // Only tasks 1 and 2 are ready (waiters depend on 1, which isn't done)
         let score_1 = picks.iter().find(|p| p.task.id == 1).map(|p| p.score);
         let score_2 = picks.iter().find(|p| p.task.id == 2).map(|p| p.score);
-        assert!(score_1 > score_2, "blocker (id=1) should score higher than free agent (id=2)");
+        assert!(
+            score_1 > score_2,
+            "blocker (id=1) should score higher than free agent (id=2)"
+        );
     }
 
     // ── Goal keyword alignment ──────────────────────────────────────────────────
@@ -477,7 +484,10 @@ mod tests {
             ..Default::default()
         };
         let picks = engine.select_from_list(&list, &config);
-        assert_eq!(picks[0].task.id, 20, "keyword-matching task should rank first");
+        assert_eq!(
+            picks[0].task.id, 20,
+            "keyword-matching task should rank first"
+        );
     }
 
     // ── Helix score forwarding ──────────────────────────────────────────────────
@@ -494,7 +504,7 @@ mod tests {
         let config_none = SelectionConfig::default();
 
         let with_helix = engine.select_from_list(&list, &config_helix);
-        let without    = engine.select_from_list(&list, &config_none);
+        let without = engine.select_from_list(&list, &config_none);
         assert!(!with_helix.is_empty() && !without.is_empty());
         assert!(
             with_helix[0].score > without[0].score,
@@ -507,7 +517,7 @@ mod tests {
     #[test]
     fn okf_terms_boost_relevant_task() {
         let engine = stub_engine();
-        let relevant  = make_task(30, "Implement OKF bundle sync", "medium", vec![]);
+        let relevant = make_task(30, "Implement OKF bundle sync", "medium", vec![]);
         let unrelated = make_task(31, "Update README", "medium", vec![]);
         let list = list_with(vec![relevant, unrelated]);
         let config = SelectionConfig {
@@ -528,7 +538,10 @@ mod tests {
             .map(|i| make_task(i, &format!("Task {}", i), "medium", vec![]))
             .collect();
         let list = list_with(tasks);
-        let config = SelectionConfig { max_tasks: 3, ..Default::default() };
+        let config = SelectionConfig {
+            max_tasks: 3,
+            ..Default::default()
+        };
         let picks = engine.select_from_list(&list, &config);
         assert_eq!(picks.len(), 3);
     }
@@ -557,7 +570,10 @@ mod tests {
         let config = SelectionConfig::default();
         let picks = engine.select_from_list(&list, &config);
         assert!(!picks.is_empty());
-        assert!(!picks[0].reasoning.is_empty(), "SelectedTask should include reasoning");
+        assert!(
+            !picks[0].reasoning.is_empty(),
+            "SelectedTask should include reasoning"
+        );
         assert!(
             picks[0].reasoning.iter().any(|r| r.contains("priority")),
             "reasoning should include a priority entry"
@@ -595,7 +611,7 @@ mod tests {
             TaskPrioritizationModel::with_weights(weights),
         );
 
-        let low_match  = make_task(1, "Low-priority architecture task", "low", vec![]);
+        let low_match = make_task(1, "Low-priority architecture task", "low", vec![]);
         let high_plain = make_task(2, "High-priority plain task", "high", vec![]);
         let list = list_with(vec![low_match, high_plain]);
         let config = SelectionConfig {

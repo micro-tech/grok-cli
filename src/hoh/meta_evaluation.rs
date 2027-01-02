@@ -2,8 +2,8 @@
 //!
 //! Evaluates HOH’s own performance (stability, improvement rate, agent effectiveness).
 
-use serde::{Deserialize, Serialize};
 use crate::hoh::state::HOHError;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct MetaEvaluation {
@@ -59,10 +59,15 @@ impl MetaEvaluationEngine {
             0.72
         };
 
-        eval.agent_effectiveness = (0.6 + (births as f32 * 0.04) - (retirements as f32 * 0.02)).clamp(0.4, 0.95);
+        eval.agent_effectiveness =
+            (0.6 + (births as f32 * 0.04) - (retirements as f32 * 0.02)).clamp(0.4, 0.95);
         eval.stability = if retirements > births { 0.78 } else { 0.85 };
 
-        eval.stagnation_risk = if current_patches == 0 && births == 0 { 0.65 } else { 0.25 };
+        eval.stagnation_risk = if current_patches == 0 && births == 0 {
+            0.65
+        } else {
+            0.25
+        };
 
         eval.notes.push(format!(
             "Health {:.2} | Improvement rate {:.2} | Agents eff {:.2}",
@@ -70,7 +75,11 @@ impl MetaEvaluationEngine {
         ));
 
         if !self.simulation_mode {
-            tracing::info!("410: Meta-evaluation health={:.2} improvement={:.2}", eval.overall_health, eval.improvement_rate);
+            tracing::info!(
+                "410: Meta-evaluation health={:.2} improvement={:.2}",
+                eval.overall_health,
+                eval.improvement_rate
+            );
         }
 
         Ok(eval)

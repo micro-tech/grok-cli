@@ -417,7 +417,9 @@ mod tests {
             },
         };
         let mwfr = convert_response_to_message_with_finish_reason(response).unwrap();
-        let usage = mwfr.usage.expect("usage must be populated from the API response");
+        let usage = mwfr
+            .usage
+            .expect("usage must be populated from the API response");
         assert_eq!(usage.prompt_tokens, 1234);
         assert_eq!(usage.completion_tokens, 56);
         assert_eq!(usage.total_tokens, 1290);

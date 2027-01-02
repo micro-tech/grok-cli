@@ -2,8 +2,8 @@
 //!
 //! Plans improvements to HOH itself (planner, evaluator, birth, lifecycle, etc.).
 
-use serde::{Deserialize, Serialize};
 use crate::hoh::state::HOHError;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct MetaPlan {
@@ -56,7 +56,10 @@ impl MetaPlanningEngine {
         });
 
         if !self.simulation_mode && !plans.is_empty() {
-            tracing::info!("409: Generated {} meta-plans for HOH self-improvement", plans.len());
+            tracing::info!(
+                "409: Generated {} meta-plans for HOH self-improvement",
+                plans.len()
+            );
         }
 
         Ok(plans)

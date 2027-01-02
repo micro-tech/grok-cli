@@ -49,7 +49,10 @@ pub struct SnapshotManager {
 impl SnapshotManager {
     pub fn new(project_root: PathBuf) -> Self {
         let snapshot_dir = project_root.join(".grok/hoh/snapshots");
-        Self { project_root, snapshot_dir }
+        Self {
+            project_root,
+            snapshot_dir,
+        }
     }
 
     fn meta_path(&self, snapshot_id: &str) -> PathBuf {
@@ -113,8 +116,7 @@ impl SnapshotManager {
             tarball_path: None,
         };
 
-        let json = serde_json::to_string_pretty(&snapshot)
-            .map_err(io::Error::other)?;
+        let json = serde_json::to_string_pretty(&snapshot).map_err(io::Error::other)?;
         tokio::fs::write(self.meta_path(&id), json).await?;
 
         tracing::info!(
@@ -150,7 +152,10 @@ impl SnapshotManager {
                 }
             }
         } else {
-            tracing::warn!(snapshot_id, "[HOH Snapshot] no git commit recorded — cannot restore");
+            tracing::warn!(
+                snapshot_id,
+                "[HOH Snapshot] no git commit recorded — cannot restore"
+            );
         }
         Ok(())
     }
@@ -192,7 +197,10 @@ impl SnapshotManager {
             let dir = self.snapshot_dir.join(&snap.id);
             if let Ok(()) = tokio::fs::remove_dir_all(&dir).await {
                 deleted += 1;
-                tracing::debug!(snapshot_id = snap.id, "[HOH Snapshot] cleaned up old snapshot");
+                tracing::debug!(
+                    snapshot_id = snap.id,
+                    "[HOH Snapshot] cleaned up old snapshot"
+                );
             }
         }
         Ok(deleted)
@@ -215,7 +223,10 @@ mod tests {
     async fn test_take_snapshot_creates_meta_file() {
         let tmp = std::env::temp_dir().join("hoh_snapshot_take_test");
         let mgr = SnapshotManager::new(tmp.clone());
-        let snap = mgr.take_snapshot(1, SnapshotKind::PreIteration).await.unwrap();
+        let snap = mgr
+            .take_snapshot(1, SnapshotKind::PreIteration)
+            .await
+            .unwrap();
         assert_eq!(snap.iteration_id, 1);
         assert_eq!(snap.kind, SnapshotKind::PreIteration);
         let meta = mgr.meta_path(&snap.id);
@@ -230,7 +241,9 @@ mod tests {
         let mgr = SnapshotManager::new(tmp.clone());
         // Create 3 snapshots
         for i in 1u64..=3 {
-            mgr.take_snapshot(i, SnapshotKind::Manual(format!("test-{}", i))).await.unwrap();
+            mgr.take_snapshot(i, SnapshotKind::Manual(format!("test-{}", i)))
+                .await
+                .unwrap();
             tokio::time::sleep(tokio::time::Duration::from_millis(10)).await;
         }
         let deleted = mgr.cleanup_old_snapshots(1).await.unwrap();

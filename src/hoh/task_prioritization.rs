@@ -107,7 +107,7 @@ impl Default for PrioritizationWeights {
             okf_relevance: 1.0,
             completion_history: 1.5,
             complexity_penalty: 0.5,
-            impact: 2.5,           // 327.15
+            impact: 2.5,             // 327.15
             difficulty_penalty: 1.0, // 327.16
 
             // Harness-of-Harnesses freshness / staleness (327.19 / 327.28)
@@ -177,7 +177,7 @@ impl PrioritySignals {
             + self.staleness_penalty // already ≤ 0
             + self.definition_health_bonus
             + self.stall_risk_penalty // already ≤ 0 (327.27)
-            // difficulty_penalty intentionally not auto-included here (we keep it explicit in scoring)
+        // difficulty_penalty intentionally not auto-included here (we keep it explicit in scoring)
     }
 }
 
@@ -348,7 +348,11 @@ impl TaskPrioritizationModel {
         // (e.g. "test", "fix", "debug", "quality").
         if let Some(helix) = ctx.helix_score {
             let helix_clamped = helix.clamp(0.0, 1.0);
-            let text = format!("{} {}", task.title.to_lowercase(), task.details.to_lowercase());
+            let text = format!(
+                "{} {}",
+                task.title.to_lowercase(),
+                task.details.to_lowercase()
+            );
             let is_remediation = text.contains("test")
                 || text.contains("fix")
                 || text.contains("debug")
@@ -391,10 +395,7 @@ impl TaskPrioritizationModel {
             ));
         } else if has_details || has_strategy {
             sig.actionability = w.actionability * 0.5;
-            explanation.push(format!(
-                "partially defined → +{:.2}",
-                sig.actionability
-            ));
+            explanation.push(format!("partially defined → +{:.2}", sig.actionability));
         }
 
         // ── 6. Test-strategy bonus ─────────────────────────────────────────────
@@ -421,18 +422,14 @@ impl TaskPrioritizationModel {
                 .count();
             if hits > 0 {
                 sig.okf_relevance = hits.min(3) as f32 * w.okf_relevance;
-                explanation.push(format!(
-                    "{} OKF term(s) → +{:.2}",
-                    hits, sig.okf_relevance
-                ));
+                explanation.push(format!("{} OKF term(s) → +{:.2}", hits, sig.okf_relevance));
             }
         }
 
         // ── 8. Completion history ─────────────────────────────────────────────
         if let Some(stats) = &ctx.completion_stats {
             if stats.total_completed > 0 {
-                let quality_rate =
-                    stats.high_quality_count as f32 / stats.total_completed as f32;
+                let quality_rate = stats.high_quality_count as f32 / stats.total_completed as f32;
                 if quality_rate > 0.6 {
                     sig.completion_history = quality_rate * w.completion_history;
                     explanation.push(format!(
@@ -473,11 +470,21 @@ impl TaskPrioritizationModel {
         let has_weak_ts = task.test_strategy.trim().len() < 25;
         let mut diff_score = 0.0f32;
 
-        if detail_len > 1400 { diff_score += 1.8; }
-        if detail_len > 2800 { diff_score += 1.5; }
-        if has_weak_ts { diff_score += 1.2; }
-        if dep_count >= 3.0 { diff_score += 1.0; }
-        if dep_count >= 5.0 { diff_score += 0.8; }
+        if detail_len > 1400 {
+            diff_score += 1.8;
+        }
+        if detail_len > 2800 {
+            diff_score += 1.5;
+        }
+        if has_weak_ts {
+            diff_score += 1.2;
+        }
+        if dep_count >= 3.0 {
+            diff_score += 1.0;
+        }
+        if dep_count >= 5.0 {
+            diff_score += 0.8;
+        }
 
         if diff_score > 0.5 {
             sig.difficulty_penalty = -(diff_score.min(5.0) * w.difficulty_penalty);
@@ -530,7 +537,8 @@ impl TaskPrioritizationModel {
             sig.definition_health_bonus = (def_health - 0.5) * 2.8 * w.definition_health_bonus;
             explanation.push(format!(
                 "definition health {:.0}% → +{:.2} (327.20)",
-                def_health * 100.0, sig.definition_health_bonus
+                def_health * 100.0,
+                sig.definition_health_bonus
             ));
         }
 
@@ -555,7 +563,10 @@ impl TaskPrioritizationModel {
                 sig.stall_risk_penalty = -(risk.min(6.0) * w.stall_risk_penalty);
                 explanation.push(format!(
                     "STALL RISK age={:.0}d touch={:.0}d def={:.0}% → {:.2} (327.27)",
-                    age, since_touch, def_h * 100.0, sig.stall_risk_penalty
+                    age,
+                    since_touch,
+                    def_h * 100.0,
+                    sig.stall_risk_penalty
                 ));
             }
         }
@@ -674,7 +685,7 @@ mod tests {
         let ranked = model.rank(&tasks[..2], Some(&graph), &ctx());
 
         let score_blocker = ranked.iter().find(|r| r.task.id == 1).unwrap().score;
-        let score_free    = ranked.iter().find(|r| r.task.id == 2).unwrap().score;
+        let score_free = ranked.iter().find(|r| r.task.id == 2).unwrap().score;
         assert!(
             score_blocker > score_free,
             "blocker (id=1, 3 waiters) should outscore free agent (id=2)"
@@ -687,7 +698,12 @@ mod tests {
     fn goal_keyword_boosts_matching_task() {
         let model = TaskPrioritizationModel::new();
         let tasks = vec![
-            task(1, "Refactor the architecture layer", "medium", "Improve architecture."),
+            task(
+                1,
+                "Refactor the architecture layer",
+                "medium",
+                "Improve architecture.",
+            ),
             task(2, "Write release notes", "medium", "Prepare changelog."),
         ];
         let c = PrioritizationContext {
@@ -695,7 +711,10 @@ mod tests {
             ..Default::default()
         };
         let ranked = model.rank(&tasks, None, &c);
-        assert_eq!(ranked[0].task.id, 1, "architecture-matching task should rank first");
+        assert_eq!(
+            ranked[0].task.id, 1,
+            "architecture-matching task should rank first"
+        );
     }
 
     // ── Helix feedback ──────────────────────────────────────────────────────────
@@ -711,7 +730,7 @@ mod tests {
         let c_none = PrioritizationContext::default();
 
         let with_helix = model.score_task(&t, &HashMap::new(), &c_helix);
-        let without    = model.score_task(&t, &HashMap::new(), &c_none);
+        let without = model.score_task(&t, &HashMap::new(), &c_none);
         assert!(
             with_helix.score > without.score,
             "good Helix score should boost task score"
@@ -722,14 +741,14 @@ mod tests {
     fn poor_helix_score_boosts_remediation_tasks() {
         let model = TaskPrioritizationModel::new();
         let remediation = task(1, "Fix failing tests", "medium", "Debug test failures.");
-        let normal       = task(2, "Add new feature", "medium", "Implement feature X.");
+        let normal = task(2, "Add new feature", "medium", "Implement feature X.");
 
         let c = PrioritizationContext {
             helix_score: Some(0.2), // poor
             ..Default::default()
         };
         let r_remediation = model.score_task(&remediation, &HashMap::new(), &c);
-        let r_normal      = model.score_task(&normal, &HashMap::new(), &c);
+        let r_normal = model.score_task(&normal, &HashMap::new(), &c);
         assert!(
             r_remediation.score > r_normal.score,
             "remediation task should score higher when Helix is poor"
@@ -756,10 +775,10 @@ mod tests {
     #[test]
     fn large_task_penalised() {
         let model = TaskPrioritizationModel::new();
-        let big   = task(1, "Big task", "high", &"x".repeat(3_000));
+        let big = task(1, "Big task", "high", &"x".repeat(3_000));
         let small = task(2, "Small task", "high", "Short details.");
 
-        let r_big   = model.score_task(&big, &HashMap::new(), &ctx());
+        let r_big = model.score_task(&big, &HashMap::new(), &ctx());
         let r_small = model.score_task(&small, &HashMap::new(), &ctx());
 
         assert!(
@@ -802,7 +821,12 @@ mod tests {
     #[test]
     fn explanation_covers_active_signals() {
         let model = TaskPrioritizationModel::new();
-        let t = task(1, "Architecture task", "high", "Implementation details here.");
+        let t = task(
+            1,
+            "Architecture task",
+            "high",
+            "Implementation details here.",
+        );
         let c = PrioritizationContext {
             goals: vec!["architecture".to_string()],
             helix_score: Some(0.8),
@@ -906,16 +930,16 @@ mod tests {
             .unwrap()
             .as_secs();
 
-        let old_created = now - (30 * 86400);   // 30 days old
-        let last_touch  = now - (20 * 86400);   // last touched 20 days ago
+        let old_created = now - (30 * 86400); // 30 days old
+        let last_touch = now - (20 * 86400); // last touched 20 days ago
 
         let mut stalled = task(99, "TODO: investigate old thing", "medium", "short");
         stalled.status = "pending".to_string();
         stalled.created_at = Some(old_created);
         stalled.last_touched = Some(last_touch);
-        stalled.details = "fix later".to_string();           // very weak
+        stalled.details = "fix later".to_string(); // very weak
         stalled.description = "old".to_string();
-        stalled.test_strategy = "".to_string();              // no test strategy
+        stalled.test_strategy = "".to_string(); // no test strategy
 
         let ranked = model.score_task(&stalled, &HashMap::new(), &ctx());
 
@@ -928,7 +952,7 @@ mod tests {
 
         // The overall score should be pulled down compared to a fresh equivalent task
         let mut fresh = stalled.clone();
-        fresh.created_at = Some(now - 3600);   // ~1 hour old
+        fresh.created_at = Some(now - 3600); // ~1 hour old
         fresh.last_touched = Some(now - 1800);
 
         let fresh_ranked = model.score_task(&fresh, &HashMap::new(), &ctx());
@@ -940,7 +964,10 @@ mod tests {
 
         // Explanation should mention STALL RISK
         let has_stall_explanation = ranked.explanation.iter().any(|e| e.contains("STALL RISK"));
-        assert!(has_stall_explanation, "explanation should contain STALL RISK note (327.27)");
+        assert!(
+            has_stall_explanation,
+            "explanation should contain STALL RISK note (327.27)"
+        );
     }
 
     #[test]
@@ -954,8 +981,8 @@ mod tests {
 
         let mut good_task = task(100, "Implement new feature X", "high", &"x".repeat(800));
         good_task.status = "pending".to_string();
-        good_task.created_at = Some(now - 86400 * 2);   // 2 days old
-        good_task.last_touched = Some(now - 3600);      // touched today
+        good_task.created_at = Some(now - 86400 * 2); // 2 days old
+        good_task.last_touched = Some(now - 3600); // touched today
         good_task.test_strategy = "All unit tests + integration test pass.".to_string();
 
         let ranked = model.score_task(&good_task, &HashMap::new(), &ctx());
@@ -977,7 +1004,12 @@ mod tests {
             .as_secs();
 
         // Fresh high-quality task
-        let mut fresh = task(200, "Implement critical new capability", "high", &"x".repeat(600));
+        let mut fresh = task(
+            200,
+            "Implement critical new capability",
+            "high",
+            &"x".repeat(600),
+        );
         fresh.status = "pending".to_string();
         fresh.created_at = Some(now - 3600);
         fresh.last_touched = Some(now - 1800);
@@ -992,9 +1024,18 @@ mod tests {
         stalled.test_strategy = "".to_string();
 
         // Another normal task
-        let normal = task(202, "Regular maintenance task", "medium", "Do the maintenance work as described.");
+        let normal = task(
+            202,
+            "Regular maintenance task",
+            "medium",
+            "Do the maintenance work as described.",
+        );
 
-        let ranked = model.rank(&[fresh.clone(), stalled.clone(), normal.clone()], None, &ctx());
+        let ranked = model.rank(
+            &[fresh.clone(), stalled.clone(), normal.clone()],
+            None,
+            &ctx(),
+        );
 
         let ids: Vec<u64> = ranked.iter().map(|r| r.task.id).collect();
 
@@ -1004,7 +1045,10 @@ mod tests {
         // Stalled one should be pushed down (likely last among these)
         let stalled_pos = ids.iter().position(|&id| id == 201).unwrap();
         let normal_pos = ids.iter().position(|&id| id == 202).unwrap();
-        assert!(stalled_pos > normal_pos, "stalled task should rank below normal task due to 327.27 penalty");
+        assert!(
+            stalled_pos > normal_pos,
+            "stalled task should rank below normal task due to 327.27 penalty"
+        );
 
         // Verify stall signal is present on the stalled task
         let stalled_ranked = ranked.iter().find(|r| r.task.id == 201).unwrap();

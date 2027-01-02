@@ -17,11 +17,11 @@
 //! - Mutation: add/remove/adapt skills based on performance feedback
 //! - Retirement: low-utility skills are dropped
 
+use crate::hoh::creativity::CreativityIdea;
+use crate::hoh::specialized_agents::AgentProfile as SpecializedProfile;
+use crate::hoh::state::HOHError;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
-use crate::hoh::state::HOHError;
-use crate::hoh::specialized_agents::AgentProfile as SpecializedProfile;
-use crate::hoh::creativity::CreativityIdea;
 
 /// A single acquirable/evolvable skill for an agent.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -121,7 +121,9 @@ impl AgentSkillPortfolio {
         self.skills
             .values()
             .filter(|s| {
-                s.task_keywords.iter().any(|k| lower.contains(&k.to_lowercase()))
+                s.task_keywords
+                    .iter()
+                    .any(|k| lower.contains(&k.to_lowercase()))
                     || lower.contains(&s.name.to_lowercase())
             })
             .max_by(|a, b| {
@@ -157,7 +159,12 @@ impl AgentSkillEvolutionSystem {
                 "architecture_design",
                 "Propose and evaluate high-level module structures and layerings",
                 vec!["read_file".into(), "glob_search".into()],
-                vec!["architecture".into(), "module".into(), "layer".into(), "design".into()],
+                vec![
+                    "architecture".into(),
+                    "module".into(),
+                    "layer".into(),
+                    "design".into(),
+                ],
             ),
             AgentSkill::new(
                 "debugging_diagnosis",
@@ -180,20 +187,39 @@ impl AgentSkillEvolutionSystem {
             AgentSkill::new(
                 "multi_agent_coordination",
                 "Delegate, negotiate, and synchronize work across specialized agents",
-                vec!["spawn_agent".into(), "send_message".into(), "join_agents".into(), "list_agents".into()],
-                vec!["multi-agent".into(), "collaborate".into(), "delegate".into(), "handoff".into()],
+                vec![
+                    "spawn_agent".into(),
+                    "send_message".into(),
+                    "join_agents".into(),
+                    "list_agents".into(),
+                ],
+                vec![
+                    "multi-agent".into(),
+                    "collaborate".into(),
+                    "delegate".into(),
+                    "handoff".into(),
+                ],
             ),
             AgentSkill::new(
                 "knowledge_synthesis",
                 "Extract, index, and reuse cross-iteration knowledge (OKF + history)",
-                vec!["okf_lookup".into(), "okf_get".into(), "recall_context".into()],
+                vec![
+                    "okf_lookup".into(),
+                    "okf_get".into(),
+                    "recall_context".into(),
+                ],
                 vec!["memory".into(), "knowledge".into(), "okf".into()],
             ),
         ];
     }
 
     /// Give an agent its initial skills (usually from profile + birth).
-    pub fn bootstrap_agent(&mut self, agent_id: &str, profile: &SpecializedProfile, extra_keywords: &[String]) {
+    pub fn bootstrap_agent(
+        &mut self,
+        agent_id: &str,
+        profile: &SpecializedProfile,
+        extra_keywords: &[String],
+    ) {
         let mut portfolio = AgentSkillPortfolio::new(agent_id);
 
         // Map profile to core skills
@@ -218,7 +244,11 @@ impl AgentSkillEvolutionSystem {
         }
 
         // Always give coordination potential (361.7 synergy)
-        if let Some(coord) = self.global_skill_catalog.iter().find(|s| s.name == "multi_agent_coordination") {
+        if let Some(coord) = self
+            .global_skill_catalog
+            .iter()
+            .find(|s| s.name == "multi_agent_coordination")
+        {
             portfolio.add_skill(coord.clone());
         }
 
@@ -231,13 +261,24 @@ impl AgentSkillEvolutionSystem {
             return None;
         }
 
-        let name = format!("synthesized_{}", idea.id.replace(|c: char| !c.is_alphanumeric(), "_").to_lowercase());
+        let name = format!(
+            "synthesized_{}",
+            idea.id
+                .replace(|c: char| !c.is_alphanumeric(), "_")
+                .to_lowercase()
+        );
         if self.global_skill_catalog.iter().any(|s| s.name == name) {
             return None;
         }
 
-        let tools = if idea.title.to_lowercase().contains("agent") || idea.title.to_lowercase().contains("collaborat") {
-            vec!["spawn_agent".into(), "send_message".into(), "join_agents".into()]
+        let tools = if idea.title.to_lowercase().contains("agent")
+            || idea.title.to_lowercase().contains("collaborat")
+        {
+            vec![
+                "spawn_agent".into(),
+                "send_message".into(),
+                "join_agents".into(),
+            ]
         } else if idea.title.to_lowercase().contains("test") {
             vec!["run_shell_command".into()]
         } else {
@@ -269,39 +310,59 @@ impl AgentSkillEvolutionSystem {
 
         // Synthesize first (if needed) to avoid double mutable borrow on self
         let maybe_new_skill = if success && quality > 0.75 {
-            let fallback_idea = creativity_ideas.first().cloned().unwrap_or_else(|| CreativityIdea {
-                id: "fallback".into(),
-                title: "general improvement".into(),
-                description: "synthesized fallback".into(),
-                novelty_score: 0.5,
-                feasibility_score: 0.7,
-                alignment_score: 0.6,
-                overall_score: 0.6,
-                source: crate::hoh::creativity::IdeaSource::Heuristic,
-                tags: vec!["fallback".into()],
-                provenance: "skill-evolution-fallback".into(),
-            });
+            let fallback_idea =
+                creativity_ideas
+                    .first()
+                    .cloned()
+                    .unwrap_or_else(|| CreativityIdea {
+                        id: "fallback".into(),
+                        title: "general improvement".into(),
+                        description: "synthesized fallback".into(),
+                        novelty_score: 0.5,
+                        feasibility_score: 0.7,
+                        alignment_score: 0.6,
+                        overall_score: 0.6,
+                        source: crate::hoh::creativity::IdeaSource::Heuristic,
+                        tags: vec!["fallback".into()],
+                        provenance: "skill-evolution-fallback".into(),
+                    });
             self.synthesize_skill_from_idea(&fallback_idea)
         } else {
             None
         };
 
-        let portfolio = self.portfolios.entry(agent_id.to_string()).or_insert_with(|| AgentSkillPortfolio::new(agent_id));
+        let portfolio = self
+            .portfolios
+            .entry(agent_id.to_string())
+            .or_insert_with(|| AgentSkillPortfolio::new(agent_id));
 
         // 1. Find or create matching skill for this task
         let matching = portfolio.best_matching_skill(task_description).cloned();
         if let Some(mut skill) = matching {
             skill.record_use(success, quality);
-            changes.push(format!("Reinforced skill '{}' (utility now {:.2})", skill.name, skill.utility_score()));
+            changes.push(format!(
+                "Reinforced skill '{}' (utility now {:.2})",
+                skill.name,
+                skill.utility_score()
+            ));
             portfolio.skills.insert(skill.name.clone(), skill);
         } else if let Some(new_skill) = maybe_new_skill {
             portfolio.add_skill(new_skill.clone());
-            changes.push(format!("Acquired new synthesized skill: {}", new_skill.name));
+            changes.push(format!(
+                "Acquired new synthesized skill: {}",
+                new_skill.name
+            ));
         } else if success && quality > 0.75 {
             // Fall back to a global catalog skill
             if let Some(seed) = self.global_skill_catalog.first() {
                 let mut s = seed.clone();
-                s.task_keywords.push(task_description.split_whitespace().take(3).collect::<Vec<_>>().join(" "));
+                s.task_keywords.push(
+                    task_description
+                        .split_whitespace()
+                        .take(3)
+                        .collect::<Vec<_>>()
+                        .join(" "),
+                );
                 portfolio.add_skill(s.clone());
                 changes.push(format!("Acquired skill from catalog: {}", s.name));
             }
@@ -323,14 +384,24 @@ impl AgentSkillEvolutionSystem {
 
         // 3. Occasionally promote a high-performing skill into the global catalog
         for skill in portfolio.skills.values() {
-            if skill.usage_count >= 5 && skill.demonstrated_success > 0.88 && !self.global_skill_catalog.iter().any(|g| g.name == skill.name) {
+            if skill.usage_count >= 5
+                && skill.demonstrated_success > 0.88
+                && !self
+                    .global_skill_catalog
+                    .iter()
+                    .any(|g| g.name == skill.name)
+            {
                 self.global_skill_catalog.push(skill.clone());
                 changes.push(format!("Promoted '{}' to global skill catalog", skill.name));
             }
         }
 
         if !changes.is_empty() && !self.simulation_mode {
-            tracing::info!("361.6: Skill evolution for {} produced: {:?}", agent_id, changes);
+            tracing::info!(
+                "361.6: Skill evolution for {} produced: {:?}",
+                agent_id,
+                changes
+            );
         }
 
         Ok(changes)
@@ -348,9 +419,18 @@ impl AgentSkillEvolutionSystem {
     pub fn describe_skills(&self, agent_id: &str) -> String {
         match self.portfolios.get(agent_id) {
             Some(p) if !p.skills.is_empty() => {
-                let skills: Vec<String> = p.skills.values().map(|s| {
-                    format!("{} (util={:.2}, uses={})", s.name, s.utility_score(), s.usage_count)
-                }).collect();
+                let skills: Vec<String> = p
+                    .skills
+                    .values()
+                    .map(|s| {
+                        format!(
+                            "{} (util={:.2}, uses={})",
+                            s.name,
+                            s.utility_score(),
+                            s.usage_count
+                        )
+                    })
+                    .collect();
                 format!("Skills: {}", skills.join(", "))
             }
             _ => "No evolved skills yet (using base profile)".to_string(),
@@ -385,12 +465,17 @@ mod tests {
 
         // Simulate repeated poor performance on a skill
         for _ in 0..6 {
-            let _ = sys.evolve_skills("test-agent", "fix nasty bug in parser", false, 0.3, &[]).await;
+            let _ = sys
+                .evolve_skills("test-agent", "fix nasty bug in parser", false, 0.3, &[])
+                .await;
         }
 
         let portfolio = sys.portfolios.get("test-agent").unwrap();
         // Should have retired something or not added bad skills
-        assert!(portfolio.skills.values().all(|s| s.utility_score() > 0.2) || portfolio.retired_skills.len() > 0);
+        assert!(
+            portfolio.skills.values().all(|s| s.utility_score() > 0.2)
+                || portfolio.retired_skills.len() > 0
+        );
     }
 
     #[test]

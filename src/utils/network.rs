@@ -22,23 +22,23 @@ const STARLINK_ERROR_PATTERNS: &[&str] = &[
     "connection reset",
     "connection dropped",
     "broken pipe",
-
     // Routing / reachability that often recovers quickly on satellite
     "network unreachable",
     "no route to host",
     "host is unreachable",
-
     // Service-side transient unavailability (model provider overloaded / flapping)
     "service temporarily unavailable",
     "the model did not respond",
     "currently unavailable",
-
     // Explicit "error sending request" from reqwest (very common on drops)
     "error sending request for url",
     "error sending request",
-
     // Cloudflare / proxy transient codes (often seen in front of xAI)
-    "520", "521", "522", "523", "524",
+    "520",
+    "521",
+    "522",
+    "523",
+    "524",
 ];
 
 /// HTTP status codes that commonly occur during satellite network issues

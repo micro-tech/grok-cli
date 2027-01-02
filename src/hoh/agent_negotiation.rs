@@ -12,7 +12,12 @@ pub struct NegotiationProposal {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub enum NegotiationOutcome { Accepted, Rejected, Compromise(String), Stalemate }
+pub enum NegotiationOutcome {
+    Accepted,
+    Rejected,
+    Compromise(String),
+    Stalemate,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct NegotiationResult {
@@ -22,16 +27,24 @@ pub struct NegotiationResult {
     pub notes: String,
 }
 
-pub struct NegotiationEngine { pub simulation_mode: bool }
+pub struct NegotiationEngine {
+    pub simulation_mode: bool,
+}
 
 impl NegotiationEngine {
-    pub fn new(sim: bool) -> Self { Self { simulation_mode: sim } }
+    pub fn new(sim: bool) -> Self {
+        Self {
+            simulation_mode: sim,
+        }
+    }
 
     /// Simulate negotiation between two agents over a topic.
     pub fn negotiate(&self, proposal: NegotiationProposal, max_rounds: u32) -> NegotiationResult {
         tracing::info!(
-            from = proposal.from_agent, to = proposal.to_agent,
-            topic = proposal.topic, "[HOH Negotiation] starting"
+            from = proposal.from_agent,
+            to = proposal.to_agent,
+            topic = proposal.topic,
+            "[HOH Negotiation] starting"
         );
 
         // Simple simulation logic
@@ -50,13 +63,24 @@ impl NegotiationEngine {
         };
 
         let notes = match &outcome {
-            NegotiationOutcome::Accepted => format!("'{}' offer accepted without conditions", proposal.topic),
-            NegotiationOutcome::Rejected => format!("'{}' offer rejected — conditions unmet", proposal.topic),
+            NegotiationOutcome::Accepted => {
+                format!("'{}' offer accepted without conditions", proposal.topic)
+            }
+            NegotiationOutcome::Rejected => {
+                format!("'{}' offer rejected — conditions unmet", proposal.topic)
+            }
             NegotiationOutcome::Compromise(c) => c.clone(),
-            NegotiationOutcome::Stalemate => format!("Negotiation on '{}' reached stalemate", proposal.topic),
+            NegotiationOutcome::Stalemate => {
+                format!("Negotiation on '{}' reached stalemate", proposal.topic)
+            }
         };
 
-        NegotiationResult { proposal, outcome, rounds: max_rounds.min(3), notes }
+        NegotiationResult {
+            proposal,
+            outcome,
+            rounds: max_rounds.min(3),
+            notes,
+        }
     }
 
     /// Negotiate resource allocation between multiple agents.
@@ -67,7 +91,11 @@ impl NegotiationEngine {
         total: f32,
     ) -> Vec<(String, f32)> {
         // Fair split with priority weighting (in sim, just equal split)
-        let per_agent = if agents.is_empty() { 0.0 } else { total / agents.len() as f32 };
+        let per_agent = if agents.is_empty() {
+            0.0
+        } else {
+            total / agents.len() as f32
+        };
         agents.iter().map(|a| (a.clone(), per_agent)).collect()
     }
 }

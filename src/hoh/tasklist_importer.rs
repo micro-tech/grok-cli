@@ -20,14 +20,26 @@ pub fn import_from_markdown(content: &str) -> Vec<Task> {
         // Top-level task: `- [ ] Title` or `- [x] Title`
         if let Some(rest) = trimmed.strip_prefix("- [") {
             let done = rest.starts_with("x]") || rest.starts_with("X]");
-            let title_part = rest.trim_start_matches(|c: char| c != ']')
-                .trim_start_matches(']').trim();
+            let title_part = rest
+                .trim_start_matches(|c: char| c != ']')
+                .trim_start_matches(']')
+                .trim();
 
             // Extract priority from trailing `(priority)`
             let (title, priority) = if let Some(idx) = title_part.rfind('(') {
-                let pr = title_part[idx+1..].trim_end_matches(')').trim().to_string();
+                let pr = title_part[idx + 1..]
+                    .trim_end_matches(')')
+                    .trim()
+                    .to_string();
                 let ti = title_part[..idx].trim().to_string();
-                (ti, if pr.is_empty() { "medium".to_string() } else { pr })
+                (
+                    ti,
+                    if pr.is_empty() {
+                        "medium".to_string()
+                    } else {
+                        pr
+                    },
+                )
             } else {
                 (title_part.to_string(), "medium".to_string())
             };
@@ -36,7 +48,11 @@ pub fn import_from_markdown(content: &str) -> Vec<Task> {
                 tasks.push(Task {
                     id: next_id,
                     title,
-                    status: if done { "done".to_string() } else { "pending".to_string() },
+                    status: if done {
+                        "done".to_string()
+                    } else {
+                        "pending".to_string()
+                    },
                     priority,
                     ..Default::default()
                 });
@@ -62,13 +78,27 @@ pub fn import_from_csv(content: &str) -> Vec<Task> {
 
     for (i, line) in lines.enumerate() {
         let cols: Vec<&str> = line.splitn(4, ',').collect();
-        if cols.len() < 2 { continue; }
+        if cols.len() < 2 {
+            continue;
+        }
         let id = cols[0].trim().parse::<u64>().unwrap_or(2000 + i as u64);
         let title = cols[1].trim().trim_matches('"').to_string();
-        let status = cols.get(2).map(|s| s.trim().to_string()).unwrap_or_else(|| "pending".to_string());
-        let priority = cols.get(3).map(|s| s.trim().to_string()).unwrap_or_else(|| "medium".to_string());
+        let status = cols
+            .get(2)
+            .map(|s| s.trim().to_string())
+            .unwrap_or_else(|| "pending".to_string());
+        let priority = cols
+            .get(3)
+            .map(|s| s.trim().to_string())
+            .unwrap_or_else(|| "medium".to_string());
         if !title.is_empty() {
-            tasks.push(Task { id, title, status, priority, ..Default::default() });
+            tasks.push(Task {
+                id,
+                title,
+                status,
+                priority,
+                ..Default::default()
+            });
         }
     }
     tasks
@@ -91,7 +121,8 @@ mod tests {
 
     #[test]
     fn test_import_markdown_checklist() {
-        let md = "- [ ] Implement cache (high)\n  > Cache LLM responses\n- [x] Write tests (medium)\n";
+        let md =
+            "- [ ] Implement cache (high)\n  > Cache LLM responses\n- [x] Write tests (medium)\n";
         let tasks = import_from_markdown(md);
         assert_eq!(tasks.len(), 2);
         assert_eq!(tasks[0].priority, "high");
@@ -111,10 +142,22 @@ mod tests {
 
     #[test]
     fn test_merge_deduplicates() {
-        let mut existing = vec![Task { id: 1, title: "Existing task".to_string(), ..Default::default() }];
+        let mut existing = vec![Task {
+            id: 1,
+            title: "Existing task".to_string(),
+            ..Default::default()
+        }];
         let imported = vec![
-            Task { id: 2, title: "Existing task".to_string(), ..Default::default() },
-            Task { id: 3, title: "New task".to_string(), ..Default::default() },
+            Task {
+                id: 2,
+                title: "Existing task".to_string(),
+                ..Default::default()
+            },
+            Task {
+                id: 3,
+                title: "New task".to_string(),
+                ..Default::default()
+            },
         ];
         merge_imported(&mut existing, imported);
         assert_eq!(existing.len(), 2); // deduped

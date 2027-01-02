@@ -22,19 +22,19 @@
 //! - RequestHelp / SkillOffer
 //! - Synchronize (shared blackboard / state)
 
+use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use chrono::Utc;
 
-use crate::hoh::state::HOHError;
-use crate::hoh::specialized_agents::AgentProfile;
 use crate::hoh::agent_skill_evolution::AgentSkillEvolutionSystem;
+use crate::hoh::specialized_agents::AgentProfile;
+use crate::hoh::state::HOHError;
 
 /// A structured message in the collaboration protocol.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CollaborationMessage {
     pub from: String,
-    pub to: String,           // agent id or "broadcast" or team name
+    pub to: String, // agent id or "broadcast" or team name
     pub intent: CollaborationIntent,
     pub payload: String,
     pub correlation_id: Option<String>,
@@ -131,7 +131,12 @@ impl MultiAgentCollaborationProtocol {
     }
 
     /// Register an agent so others can discover it for collaboration.
-    pub fn register_agent(&mut self, agent_id: &str, profile: Option<&AgentProfile>, skill_summary: &str) {
+    pub fn register_agent(
+        &mut self,
+        agent_id: &str,
+        profile: Option<&AgentProfile>,
+        skill_summary: &str,
+    ) {
         let reg = AgentRegistration {
             id: agent_id.to_string(),
             profile: profile.map(|p| p.name().to_string()),
@@ -158,19 +163,23 @@ impl MultiAgentCollaborationProtocol {
     }
 
     /// Send a protocol message (uses real infrastructure when not in sim).
-    pub async fn send_protocol_message(&self, msg: CollaborationMessage) -> Result<String, HOHError> {
+    pub async fn send_protocol_message(
+        &self,
+        msg: CollaborationMessage,
+    ) -> Result<String, HOHError> {
         let serialized = serde_json::to_string(&msg).unwrap_or_default();
 
         if self.simulation_mode {
-            return Ok(format!("[SIM] {} → {} : {:?}", msg.from, msg.to, msg.intent));
+            return Ok(format!(
+                "[SIM] {} → {} : {:?}",
+                msg.from, msg.to, msg.intent
+            ));
         }
 
         // Prefer the fast in-memory bus
-        let result = crate::tools::agent_tools::send_message_in_memory(
-            &msg.from,
-            &msg.to,
-            &serialized,
-        ).await;
+        let result =
+            crate::tools::agent_tools::send_message_in_memory(&msg.from, &msg.to, &serialized)
+                .await;
 
         match result {
             Ok(r) => Ok(r),
@@ -208,16 +217,22 @@ impl MultiAgentCollaborationProtocol {
         skill_evolution: Option<&AgentSkillEvolutionSystem>,
     ) -> Result<(String, String), HOHError> {
         // Simple heuristic: pick agent whose skill_summary or profile matches best
-        let best = self.agent_registry
+        let best = self
+            .agent_registry
             .values()
             .filter(|r| r.id != from)
             .max_by_key(|r| {
                 let mut score = 0;
                 let lower = task_description.to_lowercase();
                 if let Some(ref prof) = r.profile {
-                    if lower.contains(&prof.to_lowercase()) { score += 10; }
+                    if lower.contains(&prof.to_lowercase()) {
+                        score += 10;
+                    }
                 }
-                if lower.split_whitespace().any(|w| r.skill_summary.to_lowercase().contains(w)) {
+                if lower
+                    .split_whitespace()
+                    .any(|w| r.skill_summary.to_lowercase().contains(w))
+                {
                     score += 5;
                 }
                 // Bonus if they have evolved skills that match (361.6 integration)
@@ -233,7 +248,10 @@ impl MultiAgentCollaborationProtocol {
             Some(reg) => reg.id.clone(),
             None => {
                 // Fallback: pick any other registered agent or create a generic one
-                self.agent_registry.keys().find(|&id| id != from).cloned()
+                self.agent_registry
+                    .keys()
+                    .find(|&id| id != from)
+                    .cloned()
                     .unwrap_or_else(|| "generalist-1".to_string())
             }
         };
@@ -260,10 +278,15 @@ impl MultiAgentCollaborationProtocol {
         bidders: Vec<String>,
     ) -> Result<String, HOHError> {
         // Simple arbitration first (before any borrows that could conflict)
-        let winner = bidders.first().cloned().unwrap_or_else(|| "unknown".to_string());
+        let winner = bidders
+            .first()
+            .cloned()
+            .unwrap_or_else(|| "unknown".to_string());
 
         {
-            let session = self.sessions.get_mut(session_id)
+            let session = self
+                .sessions
+                .get_mut(session_id)
                 .ok_or_else(|| HOHError::Other("Session not found".into()))?;
 
             // Record bids (clone messages so we can send after releasing borrow)
@@ -295,7 +318,9 @@ impl MultiAgentCollaborationProtocol {
             session.messages.push(accept.clone());
             outgoing.push(accept);
 
-            session.blackboard.add_decision(&format!("{} assigned via negotiation", winner));
+            session
+                .blackboard
+                .add_decision(&format!("{} assigned via negotiation", winner));
 
             // Now send outside the mutable borrow on sessions
             for msg in outgoing {
@@ -314,7 +339,9 @@ impl MultiAgentCollaborationProtocol {
         to: &str,
         context_summary: &str,
     ) -> Result<(), HOHError> {
-        let session = self.sessions.get_mut(session_id)
+        let session = self
+            .sessions
+            .get_mut(session_id)
             .ok_or_else(|| HOHError::Other("no such session".into()))?;
 
         let msg = CollaborationMessage {
@@ -328,22 +355,35 @@ impl MultiAgentCollaborationProtocol {
         };
 
         session.messages.push(msg.clone());
-        session.blackboard.record_fact("last_handoff", &format!("{} → {} : {}", from, to, context_summary));
+        session.blackboard.record_fact(
+            "last_handoff",
+            &format!("{} → {} : {}", from, to, context_summary),
+        );
         session.status = CollaborationStatus::HandedOff { to: to.to_string() };
 
         let _ = self.send_protocol_message(msg).await;
 
         // Also try real handoff via agent tools if available
         if !self.simulation_mode {
-            let _ = crate::tools::agent_tools::send_message(to, &format!("HANDOFF from {}: {}", from, context_summary));
+            let _ = crate::tools::agent_tools::send_message(
+                to,
+                &format!("HANDOFF from {}: {}", from, context_summary),
+            );
         }
 
         Ok(())
     }
 
     /// Broadcast a result or fact to all participants in a session.
-    pub async fn share_result(&mut self, session_id: &str, from: &str, result: &str) -> Result<(), HOHError> {
-        let session = self.sessions.get_mut(session_id)
+    pub async fn share_result(
+        &mut self,
+        session_id: &str,
+        from: &str,
+        result: &str,
+    ) -> Result<(), HOHError> {
+        let session = self
+            .sessions
+            .get_mut(session_id)
             .ok_or_else(|| HOHError::Other("session missing".into()))?;
 
         session.blackboard.artifacts.push(result.to_string());
@@ -383,7 +423,12 @@ impl MultiAgentCollaborationProtocol {
     }
 
     /// Synchronize shared state across agents (simple blackboard merge).
-    pub async fn synchronize(&mut self, session_id: &str, key: &str, value: &str) -> Result<(), HOHError> {
+    pub async fn synchronize(
+        &mut self,
+        session_id: &str,
+        key: &str,
+        value: &str,
+    ) -> Result<(), HOHError> {
         if let Some(session) = self.sessions.get_mut(session_id) {
             session.blackboard.record_fact(key, value);
 
@@ -406,7 +451,11 @@ impl MultiAgentCollaborationProtocol {
         self.sessions.get(session_id).map(|s| {
             format!(
                 "Session {} [{}]: {} participants, {} messages, status: {:?}",
-                s.id, s.topic, s.participants.len(), s.messages.len(), s.status
+                s.id,
+                s.topic,
+                s.participants.len(),
+                s.messages.len(),
+                s.status
             )
         })
     }
@@ -420,14 +469,27 @@ mod tests {
     #[tokio::test]
     async fn test_delegate_and_session() {
         let mut proto = MultiAgentCollaborationProtocol::new(true);
-        proto.register_agent("arch-42", Some(&AgentProfile::Architect), "architecture + design");
-        proto.register_agent("debug-7", Some(&AgentProfile::Debugger), "root cause analysis");
+        proto.register_agent(
+            "arch-42",
+            Some(&AgentProfile::Architect),
+            "architecture + design",
+        );
+        proto.register_agent(
+            "debug-7",
+            Some(&AgentProfile::Debugger),
+            "root cause analysis",
+        );
 
-        let (chosen, _delivery) = proto.delegate("planner", "extract new architecture layer", None).await.unwrap();
+        let (chosen, _delivery) = proto
+            .delegate("planner", "extract new architecture layer", None)
+            .await
+            .unwrap();
         assert!(chosen == "arch-42" || chosen == "debug-7" || chosen == "generalist-1");
 
         let sid = proto.start_session("big refactor", vec!["arch-42".into(), "debug-7".into()]);
-        let _ = proto.share_result(&sid, "arch-42", "Proposed new module boundary").await;
+        let _ = proto
+            .share_result(&sid, "arch-42", "Proposed new module boundary")
+            .await;
         assert!(proto.session_summary(&sid).unwrap().contains("messages"));
     }
 
@@ -438,10 +500,24 @@ mod tests {
         proto.register_agent("b", None, "refactorer");
 
         let sid = proto.start_session("test + refactor", vec!["a".into(), "b".into()]);
-        let winner = proto.negotiate(&sid, "improve test coverage then refactor", vec!["a".into(), "b".into()]).await.unwrap();
+        let winner = proto
+            .negotiate(
+                &sid,
+                "improve test coverage then refactor",
+                vec!["a".into(), "b".into()],
+            )
+            .await
+            .unwrap();
         assert!(winner == "a" || winner == "b");
 
-        let _ = proto.handoff(&sid, &winner, "b", "Here is the test plan and current state").await;
+        let _ = proto
+            .handoff(
+                &sid,
+                &winner,
+                "b",
+                "Here is the test plan and current state",
+            )
+            .await;
         if let Some(s) = proto.sessions.get(&sid) {
             assert!(matches!(s.status, CollaborationStatus::HandedOff { .. }));
         }
@@ -461,7 +537,9 @@ mod tests {
         };
         let _ = proto.send_protocol_message(msg).await;
 
-        let help = proto.request_help("stuck-agent", "coordinator", "need help with parallel work").await;
+        let help = proto
+            .request_help("stuck-agent", "coordinator", "need help with parallel work")
+            .await;
         assert!(help.is_ok() || proto.simulation_mode);
     }
 }

@@ -174,9 +174,8 @@ pub async fn run_shell_command(command: &str, security: &SecurityPolicy) -> Resu
         }
     };
 
-    let result = format!(
-        "$ {command} [exit {exit_code}]\nstdout:\n{stdout_part}\nstderr:\n{stderr_part}"
-    );
+    let result =
+        format!("$ {command} [exit {exit_code}]\nstdout:\n{stdout_part}\nstderr:\n{stderr_part}");
 
     if !output.status.success() {
         tracing::warn!(
@@ -224,7 +223,8 @@ mod tests {
         assert!(result.is_err(), "non-zero exit must return Err (COR-10)");
         let err = result.unwrap_err().to_string();
         assert!(
-            err.contains("[exit") && (err.contains("-1") || err.contains("1") || err.contains("exit")),
+            err.contains("[exit")
+                && (err.contains("-1") || err.contains("1") || err.contains("exit")),
             "error must contain '[exit N]' and indication of failure, got: {}",
             err
         );
@@ -256,7 +256,11 @@ mod tests {
         assert!(result.is_ok(), "seq should succeed: {:?}", result);
         let out = result.unwrap();
         // One-line header, no box-drawing decoration.
-        assert!(out.starts_with("$ seq 1 20000 [exit 0]"), "one-line header, got: {}", &out[..80.min(out.len())]);
+        assert!(
+            out.starts_with("$ seq 1 20000 [exit 0]"),
+            "one-line header, got: {}",
+            &out[..80.min(out.len())]
+        );
         assert!(!out.contains('═'), "decorative wrapper must be gone");
         // Tail kept: the last numbers are visible, the head is cut with a marker.
         assert!(out.contains("20000"), "tail of output must be visible");
@@ -265,7 +269,11 @@ mod tests {
             "truncation marker must be present, len={}",
             out.len()
         );
-        assert!(out.len() < 40_000, "output must be bounded, len={}", out.len());
+        assert!(
+            out.len() < 40_000,
+            "output must be bounded, len={}",
+            out.len()
+        );
     }
 
     #[cfg(target_os = "windows")]
@@ -298,7 +306,8 @@ mod tests {
         );
 
         assert!(
-            out.contains("[exit") && (out.contains("-1") || out.contains("1") || out.contains("exit")),
+            out.contains("[exit")
+                && (out.contains("-1") || out.contains("1") || out.contains("exit")),
             "output should mention [exit N] and failure, got: {}",
             out
         );
@@ -323,13 +332,7 @@ mod tests {
     #[cfg(target_os = "windows")]
     #[test]
     fn windows_and_chain_split_handles_whitespace_variants() {
-        for cmd in [
-            "a &&b",
-            "a&& b",
-            "a&&b",
-            "a  &&  b",
-            "a\t&&\tb",
-        ] {
+        for cmd in ["a &&b", "a&& b", "a&&b", "a  &&  b", "a\t&&\tb"] {
             let t = translate_powershell_and_chain(cmd);
             assert!(
                 t.contains("if ($LASTEXITCODE -eq 0)"),

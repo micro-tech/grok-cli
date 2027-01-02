@@ -314,7 +314,9 @@ async fn test_memory_promote_end_to_end() {
     if !promoted.is_empty() {
         // Strong success path
         assert!(
-            promoted.iter().any(|p| p.contains("working") || p.contains("OKF")),
+            promoted
+                .iter()
+                .any(|p| p.contains("working") || p.contains("OKF")),
             "promoted list should mention the slot or OKF: {:?}",
             promoted
         );
@@ -339,5 +341,8 @@ async fn test_memory_promote_end_to_end() {
         .get_memory_summary(&sid)
         .await
         .expect("get_memory_summary");
-    assert!(plain_summary.contains("## 🧠 Short-Term Memory Slots") || plain_summary.contains("Memory Slots"));
+    assert!(
+        plain_summary.contains("## 🧠 Short-Term Memory Slots")
+            || plain_summary.contains("Memory Slots")
+    );
 }

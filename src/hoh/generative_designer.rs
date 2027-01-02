@@ -14,7 +14,6 @@ use crate::hoh::creativity::{CreativityEngine, CreativityIdea};
 use crate::hoh::state::HOHError;
 use serde::{Deserialize, Serialize};
 
-
 /// A complete generative architecture proposal.
 /// This is richer than a simple CreativityIdea — it is actionable for implementation.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -194,7 +193,9 @@ impl GenerativeArchitectureDesigner {
                 key_abstractions: vec!["MemoryStore".to_string(), "ConceptGraph".to_string()],
                 sketch: "pub trait MemoryStore { fn store(&self, concept: &str, data: Value); fn recall(&self, query: &str) -> Vec<Concept>; }".to_string(),
             }]
-        } else if idea.title.to_lowercase().contains("agent") || idea.title.to_lowercase().contains("ecosystem") {
+        } else if idea.title.to_lowercase().contains("agent")
+            || idea.title.to_lowercase().contains("ecosystem")
+        {
             vec![NewModuleSpec {
                 name: "AgentEcosystem".to_string(),
                 path: "src/hoh/agent_ecosystem.rs".to_string(),
@@ -204,7 +205,10 @@ impl GenerativeArchitectureDesigner {
             }]
         } else {
             vec![NewModuleSpec {
-                name: format!("{}Module", idea.title.split_whitespace().next().unwrap_or("New")),
+                name: format!(
+                    "{}Module",
+                    idea.title.split_whitespace().next().unwrap_or("New")
+                ),
                 path: format!("src/hoh/{}.rs", idea.title.to_lowercase().replace(' ', "_")),
                 purpose: idea.description.clone(),
                 key_abstractions: idea.tags.clone(),
@@ -261,7 +265,10 @@ impl GenerativeArchitectureDesigner {
         let goal_text = goals.join(" ").to_lowercase();
 
         // Pattern-based generation for common high-value goals
-        if goal_text.contains("multi-agent") || goal_text.contains("collaboration") || goal_text.contains("ecosystem") {
+        if goal_text.contains("multi-agent")
+            || goal_text.contains("collaboration")
+            || goal_text.contains("ecosystem")
+        {
             designs.push(self.make_design(
                 "Multi-Agent Ecosystem Manager (402)",
                 "A first-class AgentEcosystem that owns birth, specialization, retirement, collaboration graphs, and resource allocation across all agents.",
@@ -288,7 +295,10 @@ impl AgentEcosystem {
             ));
         }
 
-        if goal_text.contains("memory") || goal_text.contains("long-term") || goal_text.contains("knowledge") {
+        if goal_text.contains("memory")
+            || goal_text.contains("long-term")
+            || goal_text.contains("knowledge")
+        {
             designs.push(self.make_design(
                 "Persistent Long-Term Memory & Concept Graph Layer",
                 "Durable, versioned, queryable memory that survives iterations and can be used for few-shot architecture style transfer and hypothesis generation.",
@@ -308,7 +318,10 @@ impl AgentEcosystem {
             ));
         }
 
-        if goal_text.contains("governance") || goal_text.contains("ethical") || goal_text.contains("constraint") {
+        if goal_text.contains("governance")
+            || goal_text.contains("ethical")
+            || goal_text.contains("constraint")
+        {
             designs.push(self.make_design(
                 "Explicit Governance & Constitutional Layer",
                 "A dedicated governance module that evaluates every proposal against a living set of principles before planning or execution.",
@@ -376,7 +389,10 @@ impl Governance {
             description: description.to_string(),
             new_modules: modules,
             traits: vec!["Evolvable".to_string(), "Governable".to_string()],
-            data_models: vec!["ArchitectureDesign".to_string(), "MigrationPlan".to_string()],
+            data_models: vec![
+                "ArchitectureDesign".to_string(),
+                "MigrationPlan".to_string(),
+            ],
             integration_points: vec![
                 "HOHPlanner".to_string(),
                 "outer_loop iteration lifecycle".to_string(),
@@ -396,7 +412,11 @@ impl Governance {
             overall_score: 0.0, // will be scored later
             source: DesignSource::Generative,
             references_existing: refs,
-            core_sketch: format!("// Generative design for: {}\n// Goal alignment: {}", title, goals.join(", ")),
+            core_sketch: format!(
+                "// Generative design for: {}\n// Goal alignment: {}",
+                title,
+                goals.join(", ")
+            ),
         }
     }
 
@@ -405,13 +425,21 @@ impl Governance {
         let goal_text = goals.join(" ").to_lowercase();
 
         let mut alignment: f32 = 0.6;
-        if goal_text.contains(&design.title.to_lowercase()) { alignment += 0.2; }
-        if design.references_existing.len() >= 2 { alignment += 0.1; }
+        if goal_text.contains(&design.title.to_lowercase()) {
+            alignment += 0.2;
+        }
+        if design.references_existing.len() >= 2 {
+            alignment += 0.1;
+        }
         design.alignment_score = alignment.clamp(0.3, 0.95);
 
         // Novelty boosted if it references new patterns not in the past library
         let mut novelty: f32 = 0.72;
-        if design.new_modules.iter().any(|m| m.name.contains("Ecosystem") || m.name.contains("Governance") || m.name.contains("Memory")) {
+        if design.new_modules.iter().any(|m| {
+            m.name.contains("Ecosystem")
+                || m.name.contains("Governance")
+                || m.name.contains("Memory")
+        }) {
             novelty += 0.12;
         }
         design.novelty_score = novelty.clamp(0.4, 0.95);
@@ -462,11 +490,18 @@ mod tests {
             .await
             .unwrap();
 
-        assert!(!designs.is_empty(), "Should generate at least one architecture design");
+        assert!(
+            !designs.is_empty(),
+            "Should generate at least one architecture design"
+        );
         let d = &designs[0];
         assert!(!d.new_modules.is_empty());
         assert!(d.integration_points.len() > 1);
-        assert!(d.references_existing.iter().any(|r| r.contains("multi_agent") || r.contains("agent")));
+        assert!(
+            d.references_existing
+                .iter()
+                .any(|r| r.contains("multi_agent") || r.contains("agent"))
+        );
         assert!(d.overall_score > 0.5);
     }
 
@@ -474,10 +509,16 @@ mod tests {
     async fn test_design_references_real_modules() {
         let mut designer = GenerativeArchitectureDesigner::new(true);
         let goals = vec!["add persistent long-term memory layer".to_string()];
-        let designs = designer.generate_designs(&goals, &[], &[], 1).await.unwrap();
+        let designs = designer
+            .generate_designs(&goals, &[], &[], 1)
+            .await
+            .unwrap();
 
         assert!(!designs.is_empty());
         let refs = &designs[0].references_existing;
-        assert!(refs.iter().any(|r| r.contains("memory") || r.contains("knowledge_injection")));
+        assert!(
+            refs.iter()
+                .any(|r| r.contains("memory") || r.contains("knowledge_injection"))
+        );
     }
 }

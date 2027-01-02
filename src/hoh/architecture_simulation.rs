@@ -15,7 +15,12 @@ pub struct ArchSimResult {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub enum SimRecommendation { Apply, ApplyWithCaution, Defer, Reject }
+pub enum SimRecommendation {
+    Apply,
+    ApplyWithCaution,
+    Defer,
+    Reject,
+}
 
 /// Simulate the effects of an architecture proposal before applying it.
 pub fn simulate_proposal(proposal: &ArchitectureProposal) -> ArchSimResult {
@@ -30,7 +35,9 @@ pub fn simulate_proposal(proposal: &ArchitectureProposal) -> ArchSimResult {
             -0.1
         }
         ArchitectureChangeType::NewAbstraction => {
-            notes.push("New abstraction may initially increase coupling before reducing it".to_string());
+            notes.push(
+                "New abstraction may initially increase coupling before reducing it".to_string(),
+            );
             0.02
         }
         _ => 0.0,
@@ -52,8 +59,8 @@ pub fn simulate_proposal(proposal: &ArchitectureProposal) -> ArchSimResult {
 
     let affected_count = proposal.target_modules.len();
     let breaking = desc.contains("breaking");
-    let predicted_risk = ((affected_count as f32 * 0.05) + if breaking { 0.3 } else { 0.0 })
-        .clamp(0.0, 1.0);
+    let predicted_risk =
+        ((affected_count as f32 * 0.05) + if breaking { 0.3 } else { 0.0 }).clamp(0.0, 1.0);
 
     let recommendation = if predicted_risk > 0.6 {
         SimRecommendation::Reject
@@ -67,8 +74,12 @@ pub fn simulate_proposal(proposal: &ArchitectureProposal) -> ArchSimResult {
 
     ArchSimResult {
         proposal_id: proposal.id.clone(),
-        coupling_delta, complexity_delta, maintainability_delta, predicted_risk,
-        recommendation, notes,
+        coupling_delta,
+        complexity_delta,
+        maintainability_delta,
+        predicted_risk,
+        recommendation,
+        notes,
     }
 }
 
@@ -80,7 +91,6 @@ pub fn simulate_all(proposals: &[ArchitectureProposal]) -> Vec<ArchSimResult> {
 mod tests {
     use super::*;
     use crate::hoh::architecture_evolution::RiskLevel;
-
 
     fn proposal(desc: &str, kind: ArchitectureChangeType, modules: usize) -> ArchitectureProposal {
         ArchitectureProposal {
@@ -106,16 +116,26 @@ mod tests {
 
     #[test]
     fn test_many_modules_increases_risk() {
-        let p = proposal("Add breaking new layer", ArchitectureChangeType::LayerExtraction, 15);
+        let p = proposal(
+            "Add breaking new layer",
+            ArchitectureChangeType::LayerExtraction,
+            15,
+        );
         let result = simulate_proposal(&p);
         assert!(result.predicted_risk > 0.3);
     }
 
     #[test]
     fn test_self_refinement_apply_or_caution() {
-        let p = proposal("Improve planner heuristics", ArchitectureChangeType::SelfRefinement, 1);
+        let p = proposal(
+            "Improve planner heuristics",
+            ArchitectureChangeType::SelfRefinement,
+            1,
+        );
         let result = simulate_proposal(&p);
-        assert!(result.recommendation == SimRecommendation::Apply
-            || result.recommendation == SimRecommendation::ApplyWithCaution);
+        assert!(
+            result.recommendation == SimRecommendation::Apply
+                || result.recommendation == SimRecommendation::ApplyWithCaution
+        );
     }
 }

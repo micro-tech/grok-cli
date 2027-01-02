@@ -30,14 +30,8 @@ pub fn compare_versions(a: &str, b: &str) -> Ordering {
     let a_clean = a.trim_start_matches('v').split('-').next().unwrap_or(a);
     let b_clean = b.trim_start_matches('v').split('-').next().unwrap_or(b);
 
-    let a_parts: Vec<u32> = a_clean
-        .split('.')
-        .filter_map(|p| p.parse().ok())
-        .collect();
-    let b_parts: Vec<u32> = b_clean
-        .split('.')
-        .filter_map(|p| p.parse().ok())
-        .collect();
+    let a_parts: Vec<u32> = a_clean.split('.').filter_map(|p| p.parse().ok()).collect();
+    let b_parts: Vec<u32> = b_clean.split('.').filter_map(|p| p.parse().ok()).collect();
 
     if a_parts.is_empty() || b_parts.is_empty() {
         // Cannot parse reliably — treat as equal to avoid accidental downgrades
@@ -46,8 +40,18 @@ pub fn compare_versions(a: &str, b: &str) -> Ordering {
 
     // Pad shorter one with zeros
     let max_len = a_parts.len().max(b_parts.len());
-    let a_padded: Vec<u32> = a_parts.iter().chain(std::iter::repeat(&0)).take(max_len).copied().collect();
-    let b_padded: Vec<u32> = b_parts.iter().chain(std::iter::repeat(&0)).take(max_len).copied().collect();
+    let a_padded: Vec<u32> = a_parts
+        .iter()
+        .chain(std::iter::repeat(&0))
+        .take(max_len)
+        .copied()
+        .collect();
+    let b_padded: Vec<u32> = b_parts
+        .iter()
+        .chain(std::iter::repeat(&0))
+        .take(max_len)
+        .copied()
+        .collect();
 
     a_padded.cmp(&b_padded)
 }
@@ -130,8 +134,15 @@ pub fn find_best_asset_for_current_platform(release: &GitHubRelease) -> Option<&
         .filter(|a| {
             let name = a.name.to_lowercase();
             // Common patterns we may see in future releases
-            (name.contains(os_hint) || name.contains("windows") || name.contains("linux") || name.contains("darwin") || name.contains("apple"))
-                && (name.contains(arch_hint) || name.contains("x86_64") || name.contains("amd64") || name.contains("aarch64"))
+            (name.contains(os_hint)
+                || name.contains("windows")
+                || name.contains("linux")
+                || name.contains("darwin")
+                || name.contains("apple"))
+                && (name.contains(arch_hint)
+                    || name.contains("x86_64")
+                    || name.contains("amd64")
+                    || name.contains("aarch64"))
                 && (name.contains("grok") || name.ends_with(".exe") || !name.contains('.'))
         })
         .collect();
@@ -151,7 +162,12 @@ pub fn find_best_asset_for_current_platform(release: &GitHubRelease) -> Option<&
         let n = a.name.to_lowercase();
         match env::consts::OS {
             "windows" => n.ends_with(".exe") || n.contains("windows"),
-            _ => !n.contains(".zip") && !n.contains(".tar") && !n.contains("sha") && !n.contains("sig"),
+            _ => {
+                !n.contains(".zip")
+                    && !n.contains(".tar")
+                    && !n.contains("sha")
+                    && !n.contains("sig")
+            }
         }
     })
 }

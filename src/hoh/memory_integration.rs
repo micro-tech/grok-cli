@@ -68,8 +68,7 @@ impl HOHMemory {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        let json = serde_json::to_string_pretty(&self.entries)
-            .map_err(std::io::Error::other)?;
+        let json = serde_json::to_string_pretty(&self.entries).map_err(std::io::Error::other)?;
         std::fs::write(&path, json)
     }
 
@@ -102,9 +101,7 @@ impl HOHMemory {
         let mut matches: Vec<&MemoryEntry> = self
             .entries
             .iter()
-            .filter(|e| {
-                e.key.to_lowercase().contains(&q) || e.value.to_lowercase().contains(&q)
-            })
+            .filter(|e| e.key.to_lowercase().contains(&q) || e.value.to_lowercase().contains(&q))
             .collect();
         matches.sort_by(|a, b| {
             b.importance
@@ -150,12 +147,7 @@ impl HOHMemory {
         // Remember improvement proposals
         if let Some(plan) = &state.plan {
             for (i, imp) in plan.improvement_suggestions.iter().take(3).enumerate() {
-                self.remember(
-                    id,
-                    &format!("iteration_{}_improvement_{}", id, i),
-                    imp,
-                    0.8,
-                );
+                self.remember(id, &format!("iteration_{}_improvement_{}", id, i), imp, 0.8);
             }
         }
     }

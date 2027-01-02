@@ -260,7 +260,9 @@ mod tests {
     /// Split a mockito server.url() ("http://127.0.0.1:PORT") into (host, port).
     fn mock_host_port(server: &mockito::Server) -> (String, u16) {
         let url = server.url();
-        let url = url.trim_start_matches("http://").trim_start_matches("https://");
+        let url = url
+            .trim_start_matches("http://")
+            .trim_start_matches("https://");
         let (host, port) = url.rsplit_once(':').expect("mockito url has a port");
         (host.to_string(), port.parse().expect("mockito port parses"))
     }

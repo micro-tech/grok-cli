@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize, Serializer};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 // ---------------------------------------------------------------------------
 // Official crate re-exports (ACP 2.1.0 support — schema 1.7)
@@ -75,10 +75,18 @@ pub struct AgentCapabilities {
     pub load_session: bool,
     /// ACP 2.1.0: Advertise support for stable session restore builders
     /// (load_session / resume_session producing RestoredSession).
-    #[serde(default, rename = "supportsSessionRestore", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        rename = "supportsSessionRestore",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub supports_session_restore: Option<bool>,
     /// ACP 2.1.0: Advertise support for session fork.
-    #[serde(default, rename = "supportsSessionFork", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        rename = "supportsSessionFork",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub supports_session_fork: Option<bool>,
 }
 

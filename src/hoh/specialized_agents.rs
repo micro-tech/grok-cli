@@ -111,15 +111,28 @@ impl AgentProfile {
     /// Real dispatch code can restrict or weight these tools.
     pub fn preferred_tools(&self) -> HashSet<&'static str> {
         match self {
-            AgentProfile::Architect => {
-                ["read_multiple_files", "glob_search", "lsp_query", "list_directory"].into()
-            }
-            AgentProfile::Debugger => {
-                ["search_file_content", "run_shell_command", "read_file", "lsp_query"].into()
-            }
-            AgentProfile::Researcher => {
-                ["web_search", "web_fetch", "okf_lookup", "okf_get", "recall_context"].into()
-            }
+            AgentProfile::Architect => [
+                "read_multiple_files",
+                "glob_search",
+                "lsp_query",
+                "list_directory",
+            ]
+            .into(),
+            AgentProfile::Debugger => [
+                "search_file_content",
+                "run_shell_command",
+                "read_file",
+                "lsp_query",
+            ]
+            .into(),
+            AgentProfile::Researcher => [
+                "web_search",
+                "web_fetch",
+                "okf_lookup",
+                "okf_get",
+                "recall_context",
+            ]
+            .into(),
             AgentProfile::Tester => {
                 ["run_shell_command", "search_file_content", "read_file"].into()
             }
@@ -144,9 +157,7 @@ impl AgentProfile {
             AgentProfile::Debugger => vec![
                 RefactoringActionType::GeneralStructuralImprovement, // often used for fixes
             ],
-            AgentProfile::Researcher => vec![
-                RefactoringActionType::GeneralStructuralImprovement,
-            ],
+            AgentProfile::Researcher => vec![RefactoringActionType::GeneralStructuralImprovement],
             AgentProfile::Tester => vec![
                 RefactoringActionType::AddMetaHook, // for quality hooks
             ],
@@ -167,14 +178,18 @@ impl AgentProfile {
     pub fn from_action(action: &RefactoringAction) -> Self {
         // Check action type first for the most reliable signal (especially for governance/extracts)
         match action.action_type {
-            RefactoringActionType::ExtractModule | RefactoringActionType::SplitLargeFile | RefactoringActionType::MoveTypesToNewModule => {
-                AgentProfile::Architect
-            }
-            RefactoringActionType::ExtractCrossCuttingConcern | RefactoringActionType::ExtractGovernanceLayer => {
-                AgentProfile::Governor
-            }
-            RefactoringActionType::RefactorScoringHeuristic | RefactoringActionType::AddMetaHook => {
-                if action.confidence > 0.85 { AgentProfile::Refactorer } else { AgentProfile::Tester }
+            RefactoringActionType::ExtractModule
+            | RefactoringActionType::SplitLargeFile
+            | RefactoringActionType::MoveTypesToNewModule => AgentProfile::Architect,
+            RefactoringActionType::ExtractCrossCuttingConcern
+            | RefactoringActionType::ExtractGovernanceLayer => AgentProfile::Governor,
+            RefactoringActionType::RefactorScoringHeuristic
+            | RefactoringActionType::AddMetaHook => {
+                if action.confidence > 0.85 {
+                    AgentProfile::Refactorer
+                } else {
+                    AgentProfile::Tester
+                }
             }
             RefactoringActionType::IntroduceTrait => AgentProfile::Refactorer,
             RefactoringActionType::GeneralStructuralImprovement => {
@@ -214,7 +229,9 @@ pub fn route_with_profile(action: &RefactoringAction) -> (AgentProfile, String) 
 
 /// 361.5 main execution entry point.
 /// Now returns much richer telemetry so we can observe different behavior per profile.
-pub async fn execute_with_specialized_agent(action: &RefactoringAction) -> Result<String, crate::hoh::state::HOHError> {
+pub async fn execute_with_specialized_agent(
+    action: &RefactoringAction,
+) -> Result<String, crate::hoh::state::HOHError> {
     let profile = choose_profile_for_action(action);
     let risk = profile.risk_tolerance();
     let threshold = profile.success_threshold();
@@ -260,7 +277,11 @@ pub fn profile_from_goals(goals: &[String]) -> AgentProfile {
         AgentProfile::Researcher
     } else if text.contains("test") || text.contains("quality") || text.contains("coverage") {
         AgentProfile::Tester
-    } else if text.contains("govern") || text.contains("ethics") || text.contains("risk") || text.contains("safety") {
+    } else if text.contains("govern")
+        || text.contains("ethics")
+        || text.contains("risk")
+        || text.contains("safety")
+    {
         AgentProfile::Governor
     } else {
         AgentProfile::Refactorer // default for most 361.3 work
@@ -289,7 +310,12 @@ mod tests {
     use super::*;
     use crate::hoh::autonomous_refactoring::RefactoringAction;
 
-    fn make_action(title: &str, action_type: RefactoringActionType, conf: f32, effort: f32) -> RefactoringAction {
+    fn make_action(
+        title: &str,
+        action_type: RefactoringActionType,
+        conf: f32,
+        effort: f32,
+    ) -> RefactoringAction {
         RefactoringAction {
             id: "test".to_string(),
             source_proposal_id: "p1".to_string(),
@@ -306,7 +332,12 @@ mod tests {
 
     #[test]
     fn test_profile_from_extract_module_prefers_architect() {
-        let a = make_action("Extract module for planner", RefactoringActionType::ExtractModule, 0.82, 3.5);
+        let a = make_action(
+            "Extract module for planner",
+            RefactoringActionType::ExtractModule,
+            0.82,
+            3.5,
+        );
         let p = AgentProfile::from_action(&a);
         assert_eq!(p, AgentProfile::Architect);
         assert!(p.risk_tolerance() > 0.5);
@@ -315,7 +346,12 @@ mod tests {
 
     #[test]
     fn test_profile_from_governance_action() {
-        let a = make_action("Extract governance layer", RefactoringActionType::ExtractGovernanceLayer, 0.78, 4.0);
+        let a = make_action(
+            "Extract governance layer",
+            RefactoringActionType::ExtractGovernanceLayer,
+            0.78,
+            4.0,
+        );
         let p = AgentProfile::from_action(&a);
         assert_eq!(p, AgentProfile::Governor);
         assert!(p.risk_tolerance() < 0.3);
@@ -324,14 +360,22 @@ mod tests {
 
     #[test]
     fn test_different_profiles_produce_different_behavior_scores() {
-        let a = make_action("General improvement", RefactoringActionType::GeneralStructuralImprovement, 0.75, 2.0);
+        let a = make_action(
+            "General improvement",
+            RefactoringActionType::GeneralStructuralImprovement,
+            0.75,
+            2.0,
+        );
 
         let arch_score = profile_behavior_score(&AgentProfile::Architect, &a);
         let gov_score = profile_behavior_score(&AgentProfile::Governor, &a);
         let tester_score = profile_behavior_score(&AgentProfile::Tester, &a);
 
         // Prove differentiation (361.5 test strategy)
-        assert!(arch_score > gov_score, "Architect should be more optimistic than Governor");
+        assert!(
+            arch_score > gov_score,
+            "Architect should be more optimistic than Governor"
+        );
         assert!(tester_score > gov_score);
         // Scores should not be identical
         assert_ne!(arch_score, gov_score);

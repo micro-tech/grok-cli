@@ -9,7 +9,7 @@
 //! - Post-run inspection of patches/evals
 //! - Feeding real history into 361.5 meta loops
 
-use crate::hoh::state::{IterationState, HOHError};
+use crate::hoh::state::{HOHError, IterationState};
 use std::fs;
 use std::path::{Path, PathBuf};
 use tracing::info;
@@ -29,7 +29,7 @@ pub fn ensure_hoh_structure(base: &Path) -> Result<(), HOHError> {
     fs::create_dir_all(root.join("scratch"))?;
     fs::create_dir_all(root.join("backups"))?;
     fs::create_dir_all(root.join("iterations"))?;
-    fs::create_dir_all(root.join("versions"))?;   // for 327.13 task list versions
+    fs::create_dir_all(root.join("versions"))?; // for 327.13 task list versions
     fs::create_dir_all(root.join("logs"))?;
 
     Ok(())
@@ -79,7 +79,9 @@ impl HOHContext {
 
 /// Directory for a specific iteration.
 pub fn iteration_dir(base: &Path, iteration_id: u64) -> PathBuf {
-    hoh_data_dir(base).join("iterations").join(format!("{:04}", iteration_id))
+    hoh_data_dir(base)
+        .join("iterations")
+        .join(format!("{:04}", iteration_id))
 }
 
 /// Ensure the folder structure exists for an iteration.
@@ -100,7 +102,11 @@ pub fn save_iteration(base: &Path, state: &IterationState) -> Result<PathBuf, HO
     let state_path = dir.join("state.json");
     let json = serde_json::to_string_pretty(state)?;
     fs::write(&state_path, json)?;
-    info!("HOH persistence: saved state for iteration {} -> {}", state.iteration_id, state_path.display());
+    info!(
+        "HOH persistence: saved state for iteration {} -> {}",
+        state.iteration_id,
+        state_path.display()
+    );
 
     // Save patches separately (easier to inspect)
     if !state.patches.is_empty() {
@@ -156,9 +162,10 @@ pub fn load_latest_iteration(base: &Path) -> Result<Option<IterationState>, HOHE
                 if let Ok(json) = fs::read_to_string(&state_path) {
                     if let Ok(state) = serde_json::from_str::<IterationState>(&json) {
                         if state.status == crate::hoh::state::IterationStatus::Completed
-                            && highest.as_ref().is_none_or(|(h, _)| id > *h) {
-                                highest = Some((id, state));
-                            }
+                            && highest.as_ref().is_none_or(|(h, _)| id > *h)
+                        {
+                            highest = Some((id, state));
+                        }
                     }
                 }
             }

@@ -40,10 +40,7 @@ impl TaskDependencyGraph {
 
                 // Build reverse edges
                 for &dep in &task.dependencies {
-                    self.reverse_edges
-                        .entry(dep)
-                        .or_default()
-                        .push(task.id);
+                    self.reverse_edges.entry(dep).or_default().push(task.id);
                 }
             } else {
                 self.edges.entry(task.id).or_default();
@@ -208,7 +205,10 @@ impl TaskDependencyGraph {
             let dep_str = if deps.is_empty() {
                 "no deps".to_string()
             } else {
-                deps.iter().map(|d| d.to_string()).collect::<Vec<_>>().join(", ")
+                deps.iter()
+                    .map(|d| d.to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ")
             };
             lines.push(format!("  {} -> [{}]", node, dep_str));
         }
@@ -261,21 +261,35 @@ impl TaskDependencyGraph {
         let mut score: f32 = 0.0;
 
         // Size signals
-        if task.details.len() > 1200 { score += 2.0; }
-        if task.details.len() > 2500 { score += 1.5; }
+        if task.details.len() > 1200 {
+            score += 2.0;
+        }
+        if task.details.len() > 2500 {
+            score += 1.5;
+        }
 
         // Definition quality
-        if task.test_strategy.trim().is_empty() { score += 1.5; }
-        if task.description.trim().len() < 30 { score += 1.0; }
+        if task.test_strategy.trim().is_empty() {
+            score += 1.5;
+        }
+        if task.description.trim().len() < 30 {
+            score += 1.0;
+        }
 
         // Dependency fan-out / fan-in
         let deps = self.get_dependencies(task.id).len() as f32;
         let dependents = self.get_dependents(task.id).len() as f32;
-        if deps >= 3.0 { score += 1.0; }
-        if dependents >= 4.0 { score += 0.8; } // high impact but also coordination cost
+        if deps >= 3.0 {
+            score += 1.0;
+        }
+        if dependents >= 4.0 {
+            score += 0.8;
+        } // high impact but also coordination cost
 
         // Subtask complexity
-        if task.subtasks.len() > 5 { score += 1.5; }
+        if task.subtasks.len() > 5 {
+            score += 1.5;
+        }
 
         score.min(8.0)
     }
@@ -316,10 +330,7 @@ mod tests {
 
     #[test]
     fn test_cycle_detection() {
-        let tasks = vec![
-            make_task(1, vec![2]),
-            make_task(2, vec![1]),
-        ];
+        let tasks = vec![make_task(1, vec![2]), make_task(2, vec![1])];
         let graph = TaskDependencyGraph::from_tasks(&tasks);
         assert!(graph.has_cycles());
         assert!(graph.detect_cycles().is_some());

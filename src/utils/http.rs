@@ -36,9 +36,7 @@ static HTTP_CLIENT: LazyLock<Client> = LazyLock::new(|| {
         .timeout(Duration::from_secs(DEFAULT_TIMEOUT_SECS))
         .connect_timeout(Duration::from_secs(DEFAULT_CONNECT_TIMEOUT_SECS))
         .pool_idle_timeout(Duration::from_secs(DEFAULT_POOL_IDLE_TIMEOUT_SECS))
-        .user_agent(
-            "Mozilla/5.0 (compatible; grok-cli/0.2; +https://github.com/grok-cli/grok-cli)",
-        )
+        .user_agent("Mozilla/5.0 (compatible; grok-cli/0.2; +https://github.com/grok-cli/grok-cli)")
         // Enable HTTP/2 where possible (good for multiplexing)
         .http2_prior_knowledge()
         .build()
@@ -68,15 +66,13 @@ pub fn http_client_builder() -> reqwest::ClientBuilder {
         .timeout(Duration::from_secs(DEFAULT_TIMEOUT_SECS))
         .connect_timeout(Duration::from_secs(DEFAULT_CONNECT_TIMEOUT_SECS))
         .pool_idle_timeout(Duration::from_secs(DEFAULT_POOL_IDLE_TIMEOUT_SECS))
-        .user_agent(
-            "Mozilla/5.0 (compatible; grok-cli/0.2; +https://github.com/grok-cli/grok-cli)",
-        )
+        .user_agent("Mozilla/5.0 (compatible; grok-cli/0.2; +https://github.com/grok-cli/grok-cli)")
 }
 
 /// Convenience helper: perform a GET and return the response text,
 /// using the shared client + basic Starlink retry (delegates to network module).
 pub async fn get_text_with_retry(url: &str, max_retries: u32) -> anyhow::Result<String> {
-    use crate::utils::network::{detect_network_drop, RetryPolicy};
+    use crate::utils::network::{RetryPolicy, detect_network_drop};
 
     for attempt in 0..=max_retries {
         match get_http_client().get(url).send().await {

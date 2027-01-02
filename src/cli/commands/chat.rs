@@ -11,7 +11,9 @@ use anyhow::Result;
 use colored::*;
 use serde_json::Value;
 // Cheap message builders to reduce allocations (Task 267)
-use crate::utils::messages::{assistant, assistant_with_tool_calls, system, tool_result_capped, user};
+use crate::utils::messages::{
+    assistant, assistant_with_tool_calls, system, tool_result_capped, user,
+};
 use std::env;
 use std::fs;
 use std::io::{self, Write};
@@ -21,7 +23,9 @@ use crate::acp::security::SecurityPolicy;
 use crate::acp::slash_commands;
 use crate::acp::tools;
 use crate::agent::router::{Router, RouterAction};
-use crate::cli::{create_spinner, format_error, format_grok_response, format_info, format_success, format_warning};
+use crate::cli::{
+    create_spinner, format_error, format_grok_response, format_info, format_success, format_warning,
+};
 use crate::config::{BayesianConfig, RateLimitConfig, ThinkingMode};
 use crate::router::AppRouter;
 use crate::tools::registry as tool_registry;
@@ -159,7 +163,10 @@ async fn handle_single_chat(
         }
         Err(e) => {
             let err_str = e.to_string().to_lowercase();
-            let is_network = err_str.contains("network") || err_str.contains("timeout") || err_str.contains("sending request") || crate::utils::network::detect_network_drop(&e);
+            let is_network = err_str.contains("network")
+                || err_str.contains("timeout")
+                || err_str.contains("sending request")
+                || crate::utils::network::detect_network_drop(&e);
 
             if is_network {
                 println!(
@@ -352,16 +359,27 @@ async fn handle_interactive_chat(
                 }
 
                 let mut actual_input = input.to_string();
-                let is_repush = matches!(lower_input.as_str(), "retry" | "/retry" | "repush" | "/repush");
+                let is_repush = matches!(
+                    lower_input.as_str(),
+                    "retry" | "/retry" | "repush" | "/repush"
+                );
 
                 if is_repush {
                     // Repush / retry the last dropped user message without duplicating it.
                     // This is the key feature for bad/unstable internet.
                     if let Some(last) = conversation_history.last() {
                         if last.get("role").and_then(|r| r.as_str()) == Some("user") {
-                            println!("{}", format_info("Repushing last dropped request (using full history)..."));
+                            println!(
+                                "{}",
+                                format_info(
+                                    "Repushing last dropped request (using full history)..."
+                                )
+                            );
                         } else {
-                            println!("{}", format_warning("Nothing pending to repush — last turn completed."));
+                            println!(
+                                "{}",
+                                format_warning("Nothing pending to repush — last turn completed.")
+                            );
                             continue;
                         }
                     } else {
@@ -465,7 +483,10 @@ async fn handle_interactive_chat(
                                 )
                             );
                         } else {
-                            println!("{}", format_error(&format!("Failed to get response: {}", e)));
+                            println!(
+                                "{}",
+                                format_error(&format!("Failed to get response: {}", e))
+                            );
                         }
                         // Keep the conversation alive and the pending user message
                         spinner.finish_and_clear();
@@ -482,13 +503,13 @@ async fn handle_interactive_chat(
                 use crate::cot_guard::clean_and_assert_no_cot;
 
                 // Clean the raw response message (removes any CoT)
-                let clean_response_msg = clean_and_assert_no_cot(
-                    serde_json::to_value(&response_with_finish.message)?
-                );
+                let clean_response_msg =
+                    clean_and_assert_no_cot(serde_json::to_value(&response_with_finish.message)?);
 
                 // Re-parse a clean version for tool-call handling (no CoT possible after clean)
-                let mut current_response: grok_api::Message = serde_json::from_value(clean_response_msg)
-                    .unwrap_or(response_with_finish.message.clone());
+                let mut current_response: grok_api::Message =
+                    serde_json::from_value(clean_response_msg)
+                        .unwrap_or(response_with_finish.message.clone());
 
                 spinner.finish_and_clear();
 
@@ -526,16 +547,23 @@ async fn handle_interactive_chat(
                     let content_str = content_to_string(current_response.content.as_ref());
                     let tool_calls_json: Vec<serde_json::Value> = tool_calls
                         .iter()
-                        .map(|tc| serde_json::to_value(tc).unwrap_or_else(|_| serde_json::json!({})))
+                        .map(|tc| {
+                            serde_json::to_value(tc).unwrap_or_else(|_| serde_json::json!({}))
+                        })
                         .collect();
                     conversation_history.push(assistant_with_tool_calls(
-                        if content_str.is_empty() { None } else { Some(content_str) },
+                        if content_str.is_empty() {
+                            None
+                        } else {
+                            Some(content_str)
+                        },
                         tool_calls_json,
                     ));
 
                     // 2. Execute each tool and add its result to history
                     for tool_call in &tool_calls {
-                        let output = execute_tool_call(tool_call, &security).await
+                        let output = execute_tool_call(tool_call, &security)
+                            .await
                             .unwrap_or_else(|e| format!("Error dispatching tool: {}", e));
                         if enable_bayesian_router {
                             router.learn_from_tool(&tool_call.function.name);
@@ -574,11 +602,10 @@ async fn handle_interactive_chat(
                     };
                     follow_spinner.finish_and_clear();
 
-                    let clean_follow = clean_and_assert_no_cot(
-                        serde_json::to_value(&follow_up.message)?
-                    );
-                    current_response = serde_json::from_value(clean_follow)
-                        .unwrap_or(follow_up.message);
+                    let clean_follow =
+                        clean_and_assert_no_cot(serde_json::to_value(&follow_up.message)?);
+                    current_response =
+                        serde_json::from_value(clean_follow).unwrap_or(follow_up.message);
                 }
                 // ── End agentic tool loop ──────────────────────────────────────────────────
 
@@ -816,9 +843,15 @@ fn handle_interactive_command(
                         }
                         slash_commands::BuiltinResult::SetShowThinking(opt_enabled) => {
                             match opt_enabled {
-                                Some(true) => println!("🧠 Chain-of-Thought display **enabled** for this CLI session."),
-                                Some(false) => println!("🔇 Chain-of-Thought display **disabled** for this CLI session."),
-                                None => println!("🧠 CoT display: use `/cot on` or `/cot off` (CLI session override not fully wired; falls back to global)."),
+                                Some(true) => println!(
+                                    "🧠 Chain-of-Thought display **enabled** for this CLI session."
+                                ),
+                                Some(false) => println!(
+                                    "🔇 Chain-of-Thought display **disabled** for this CLI session."
+                                ),
+                                None => println!(
+                                    "🧠 CoT display: use `/cot on` or `/cot off` (CLI session override not fully wired; falls back to global)."
+                                ),
                             }
                         }
                         slash_commands::BuiltinResult::ReplaceMemory { slot, content } => {
@@ -832,18 +865,26 @@ fn handle_interactive_command(
                         }
                         slash_commands::BuiltinResult::ShowMemory { promote } => {
                             if promote {
-                                println!("📝 Memory promotion requested (CLI). Full promotion only works inside an ACP session with a live MemoryManager.");
+                                println!(
+                                    "📝 Memory promotion requested (CLI). Full promotion only works inside an ACP session with a live MemoryManager."
+                                );
                             } else {
-                                println!("📋 /memory (CLI): memory inspection is best viewed inside an ACP session. Use `/replace` to update slots.");
+                                println!(
+                                    "📋 /memory (CLI): memory inspection is best viewed inside an ACP session. Use `/replace` to update slots."
+                                );
                             }
                         }
 
                         // Task 418: agent role specialization (CLI stubs)
                         slash_commands::BuiltinResult::SetRole(role) => {
-                            println!("🎭 Role set to `{role}` (CLI session — role injection active for this conversation).");
+                            println!(
+                                "🎭 Role set to `{role}` (CLI session — role injection active for this conversation)."
+                            );
                         }
                         slash_commands::BuiltinResult::ShowRole => {
-                            println!("🎭 Role: use `/role <name>` to specialise this CLI session (planner, implementer, debugger, reviewer).");
+                            println!(
+                                "🎭 Role: use `/role <name>` to specialise this CLI session (planner, implementer, debugger, reviewer)."
+                            );
                         }
                         slash_commands::BuiltinResult::ClearRole => {
                             println!("🎭 Role cleared — back to general agent mode (CLI session).");
@@ -851,13 +892,17 @@ fn handle_interactive_command(
 
                         // Task 419: handoff log (CLI stub)
                         slash_commands::BuiltinResult::ShowHandoffs => {
-                            println!("📋 Handoff log is only available in full ACP sessions. Start an ACP session to track role/agent handoffs.");
+                            println!(
+                                "📋 Handoff log is only available in full ACP sessions. Start an ACP session to track role/agent handoffs."
+                            );
                         }
 
                         // /repush / /retry — CLI has no persistent last-prompt store,
                         // so we just inform the user.
                         slash_commands::BuiltinResult::Repush => {
-                            println!("⚠️  /repush is only supported inside an ACP session. In CLI mode, simply re-enter your previous message.");
+                            println!(
+                                "⚠️  /repush is only supported inside an ACP session. In CLI mode, simply re-enter your previous message."
+                            );
                         }
                     }
                     return Ok(Some(CommandResult::Continue));

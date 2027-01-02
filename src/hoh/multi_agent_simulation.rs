@@ -21,9 +21,9 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::hoh::specialized_agents::AgentProfile;
 use crate::hoh::agent_skill_evolution::AgentSkillEvolutionSystem;
-use crate::hoh::multi_agent_collaboration::{MultiAgentCollaborationProtocol, CollaborationStatus};
+use crate::hoh::multi_agent_collaboration::{CollaborationStatus, MultiAgentCollaborationProtocol};
+use crate::hoh::specialized_agents::AgentProfile;
 
 /// A lightweight simulated agent for fast what-if runs.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -31,8 +31,8 @@ pub struct SimulatedAgent {
     pub id: String,
     pub profile: AgentProfile,
     pub skill_portfolio: crate::hoh::agent_skill_evolution::AgentSkillPortfolio,
-    pub success_bias: f32,      // base competence modifier (0.6–0.95)
-    pub cost_per_step: f32,     // abstract "tokens/time" cost
+    pub success_bias: f32,  // base competence modifier (0.6–0.95)
+    pub cost_per_step: f32, // abstract "tokens/time" cost
     pub personality: Vec<String>,
 }
 
@@ -41,25 +41,25 @@ pub struct SimulatedAgent {
 pub struct SimulationOutcome {
     pub scenario: String,
     pub participants: Vec<String>,
-    pub predicted_success_rate: f32,     // 0.0–1.0
-    pub predicted_quality: f32,          // 0.0–1.0
+    pub predicted_success_rate: f32, // 0.0–1.0
+    pub predicted_quality: f32,      // 0.0–1.0
     pub predicted_cost: f32,
     pub predicted_conflicts: u32,
     pub predicted_knowledge_gain: f32,
     pub steps_taken: u32,
     pub final_status: String,
     pub key_events: Vec<String>,
-    pub confidence: f32,                 // how reliable this prediction is
+    pub confidence: f32, // how reliable this prediction is
 }
 
 /// Configuration for a simulation run.
 #[derive(Debug, Clone)]
 pub struct SimulationConfig {
     pub num_steps: u32,
-    pub monte_carlo_runs: u32,   // >1 enables statistical aggregation
+    pub monte_carlo_runs: u32, // >1 enables statistical aggregation
     pub include_skill_evolution: bool,
     pub include_negotiation: bool,
-    pub noise_level: f32,        // 0.0 = deterministic, 0.15 = realistic variance
+    pub noise_level: f32, // 0.0 = deterministic, 0.15 = realistic variance
 }
 
 impl Default for SimulationConfig {
@@ -138,11 +138,7 @@ impl MultiAgentSimulator {
     }
 
     /// Quick single-run simulation of a delegation.
-    pub fn simulate_delegation(
-        &self,
-        task: &str,
-        chosen_agent_id: &str,
-    ) -> SimulationOutcome {
+    pub fn simulate_delegation(&self, task: &str, chosen_agent_id: &str) -> SimulationOutcome {
         let agent = self.agents.get(chosen_agent_id);
 
         let (success, quality, cost, conflicts) = if let Some(a) = agent {
@@ -173,7 +169,11 @@ impl MultiAgentSimulator {
             predicted_conflicts: conflicts,
             predicted_knowledge_gain: if success > 0.8 { 0.35 } else { 0.12 },
             steps_taken: 1,
-            final_status: if success > 0.75 { "success".into() } else { "partial".into() },
+            final_status: if success > 0.75 {
+                "success".into()
+            } else {
+                "partial".into()
+            },
             key_events: vec![format!("Delegated to {}", chosen_agent_id)],
             confidence: 0.78,
         }
@@ -209,7 +209,11 @@ impl MultiAgentSimulator {
         // Register participants
         for id in &participant_ids {
             if let Some(sim) = self.agents.get(id) {
-                collab.register_agent(id, Some(&sim.profile), &sim.skill_portfolio.describe_skills(id));
+                collab.register_agent(
+                    id,
+                    Some(&sim.profile),
+                    &sim.skill_portfolio.describe_skills(id),
+                );
             } else {
                 collab.register_agent(id, None, "general");
             }
@@ -248,11 +252,20 @@ impl MultiAgentSimulator {
                 if self.config.include_skill_evolution {
                     if let Some(evo) = evolution_system.as_mut() {
                         if let Ok(changes) = evo
-                            .evolve_skills(current, topic, step_success > 0.72, step_success * 0.9, &[])
+                            .evolve_skills(
+                                current,
+                                topic,
+                                step_success > 0.72,
+                                step_success * 0.9,
+                                &[],
+                            )
                             .await
                         {
                             if !changes.is_empty() {
-                                events.push(format!("step {}: skill evolution on {} → {:?}", step, current, changes));
+                                events.push(format!(
+                                    "step {}: skill evolution on {} → {:?}",
+                                    step, current, changes
+                                ));
                             }
                         }
                     }
@@ -260,14 +273,27 @@ impl MultiAgentSimulator {
 
                 // Occasional negotiation simulation
                 if self.config.include_negotiation && step % 3 == 1 && participant_ids.len() > 1 {
-                    let _ = collab.negotiate(&session_id, &format!("subtask-{}", step), participant_ids.clone()).await;
+                    let _ = collab
+                        .negotiate(
+                            &session_id,
+                            &format!("subtask-{}", step),
+                            participant_ids.clone(),
+                        )
+                        .await;
                     events.push(format!("step {}: negotiation round", step));
                 }
 
                 // Handoff simulation
                 if step == self.config.num_steps / 2 && participant_ids.len() > 1 {
                     let next = &participant_ids[(step as usize + 1) % participant_ids.len()];
-                    let _ = collab.handoff(&session_id, current, next, "simulated handoff of partial state").await;
+                    let _ = collab
+                        .handoff(
+                            &session_id,
+                            current,
+                            next,
+                            "simulated handoff of partial state",
+                        )
+                        .await;
                     events.push(format!("handoff {} → {}", current, next));
                 }
             }
@@ -293,9 +319,14 @@ impl MultiAgentSimulator {
             predicted_quality: avg_quality,
             predicted_cost: total_cost,
             predicted_conflicts: conflicts,
-            predicted_knowledge_gain: (avg_success * 0.45 + (conflicts as f32 * -0.08)).clamp(0.05, 0.65),
+            predicted_knowledge_gain: (avg_success * 0.45 + (conflicts as f32 * -0.08))
+                .clamp(0.05, 0.65),
             steps_taken: steps,
-            final_status: if avg_success > 0.8 { "resolved".into() } else { "in_progress".into() },
+            final_status: if avg_success > 0.8 {
+                "resolved".into()
+            } else {
+                "in_progress".into()
+            },
             key_events: events,
             confidence: 0.71 + (self.config.monte_carlo_runs as f32 * 0.02).min(0.2),
         }
@@ -314,12 +345,17 @@ impl MultiAgentSimulator {
         let mut evo_ref = evolution_system;
         for _ in 0..runs {
             let mut outcome = self
-                .simulate_collaboration_scenario(topic, participant_ids.clone(), evo_ref.as_deref_mut())
+                .simulate_collaboration_scenario(
+                    topic,
+                    participant_ids.clone(),
+                    evo_ref.as_deref_mut(),
+                )
                 .await;
             // Small per-run variance
             if self.config.noise_level > 0.0 {
                 let n = (rand_f32() - 0.5) * self.config.noise_level;
-                outcome.predicted_success_rate = (outcome.predicted_success_rate + n).clamp(0.3, 0.98);
+                outcome.predicted_success_rate =
+                    (outcome.predicted_success_rate + n).clamp(0.3, 0.98);
                 outcome.predicted_quality = (outcome.predicted_quality + n * 0.7).clamp(0.5, 0.95);
             }
             outcomes.push(outcome);
@@ -327,11 +363,19 @@ impl MultiAgentSimulator {
 
         // Aggregate
         let n = outcomes.len() as f32;
-        let avg_success = outcomes.iter().map(|o| o.predicted_success_rate).sum::<f32>() / n;
+        let avg_success = outcomes
+            .iter()
+            .map(|o| o.predicted_success_rate)
+            .sum::<f32>()
+            / n;
         let avg_quality = outcomes.iter().map(|o| o.predicted_quality).sum::<f32>() / n;
         let avg_cost = outcomes.iter().map(|o| o.predicted_cost).sum::<f32>() / n;
         let total_conflicts = outcomes.iter().map(|o| o.predicted_conflicts).sum::<u32>() / runs;
-        let avg_knowledge = outcomes.iter().map(|o| o.predicted_knowledge_gain).sum::<f32>() / n;
+        let avg_knowledge = outcomes
+            .iter()
+            .map(|o| o.predicted_knowledge_gain)
+            .sum::<f32>()
+            / n;
 
         let mut all_events: Vec<String> = outcomes.into_iter().flat_map(|o| o.key_events).collect();
         all_events.truncate(12);
@@ -345,18 +389,18 @@ impl MultiAgentSimulator {
             predicted_conflicts: total_conflicts,
             predicted_knowledge_gain: avg_knowledge,
             steps_taken: self.config.num_steps,
-            final_status: if avg_success > 0.78 { "likely_resolved".into() } else { "risky".into() },
+            final_status: if avg_success > 0.78 {
+                "likely_resolved".into()
+            } else {
+                "risky".into()
+            },
             key_events: all_events,
             confidence: 0.82,
         }
     }
 
     /// Very cheap ecosystem simulation (births, specialization, retirement signals).
-    pub fn simulate_ecosystem(
-        &self,
-        initial_agents: usize,
-        steps: u32,
-    ) -> (f32, Vec<String>) {
+    pub fn simulate_ecosystem(&self, initial_agents: usize, steps: u32) -> (f32, Vec<String>) {
         let mut active = initial_agents as f32;
         let mut events = vec![];
 
@@ -368,7 +412,10 @@ impl MultiAgentSimulator {
             active = (active + growth - retirement_pressure).max(1.0);
 
             if s % 2 == 0 && active > 3.5 {
-                events.push(format!("step {}: specialization pressure ({} active)", s, active as u32));
+                events.push(format!(
+                    "step {}: specialization pressure ({} active)",
+                    s, active as u32
+                ));
             }
             if retirement_pressure > 0.25 {
                 events.push(format!("step {}: retirement risk rising", s));
@@ -381,12 +428,36 @@ impl MultiAgentSimulator {
     fn task_fit_score(&self, task: &str, profile: &AgentProfile) -> f32 {
         let t = task.to_lowercase();
         match profile {
-            AgentProfile::Architect if t.contains("arch") || t.contains("design") || t.contains("layer") => 0.9,
-            AgentProfile::Debugger if t.contains("bug") || t.contains("fail") || t.contains("debug") => 0.92,
-            AgentProfile::Tester if t.contains("test") || t.contains("verify") || t.contains("coverage") => 0.88,
-            AgentProfile::Refactorer if t.contains("refactor") || t.contains("clean") || t.contains("extract") => 0.85,
-            AgentProfile::Researcher if t.contains("research") || t.contains("knowledge") || t.contains("okf") => 0.82,
-            AgentProfile::Governor if t.contains("govern") || t.contains("safety") || t.contains("policy") => 0.80,
+            AgentProfile::Architect
+                if t.contains("arch") || t.contains("design") || t.contains("layer") =>
+            {
+                0.9
+            }
+            AgentProfile::Debugger
+                if t.contains("bug") || t.contains("fail") || t.contains("debug") =>
+            {
+                0.92
+            }
+            AgentProfile::Tester
+                if t.contains("test") || t.contains("verify") || t.contains("coverage") =>
+            {
+                0.88
+            }
+            AgentProfile::Refactorer
+                if t.contains("refactor") || t.contains("clean") || t.contains("extract") =>
+            {
+                0.85
+            }
+            AgentProfile::Researcher
+                if t.contains("research") || t.contains("knowledge") || t.contains("okf") =>
+            {
+                0.82
+            }
+            AgentProfile::Governor
+                if t.contains("govern") || t.contains("safety") || t.contains("policy") =>
+            {
+                0.80
+            }
             _ => 0.65,
         }
     }
@@ -421,19 +492,24 @@ mod tests {
 
     #[tokio::test]
     async fn test_collaboration_simulation() {
-        let mut sim = MultiAgentSimulator::new(true, SimulationConfig {
-            num_steps: 4,
-            monte_carlo_runs: 1,
-            ..Default::default()
-        });
+        let mut sim = MultiAgentSimulator::new(
+            true,
+            SimulationConfig {
+                num_steps: 4,
+                monte_carlo_runs: 1,
+                ..Default::default()
+            },
+        );
         sim.register_simulated_agent("a", AgentProfile::Architect, "");
         sim.register_simulated_agent("b", AgentProfile::Tester, "test");
 
-        let out = sim.simulate_collaboration_scenario(
-            "build and test new module",
-            vec!["a".into(), "b".into()],
-            None,
-        ).await;
+        let out = sim
+            .simulate_collaboration_scenario(
+                "build and test new module",
+                vec!["a".into(), "b".into()],
+                None,
+            )
+            .await;
 
         assert!(out.steps_taken > 0);
         assert!(out.predicted_success_rate > 0.5);
@@ -442,19 +518,20 @@ mod tests {
 
     #[tokio::test]
     async fn test_monte_carlo_aggregation() {
-        let mut sim = MultiAgentSimulator::new(true, SimulationConfig {
-            num_steps: 3,
-            monte_carlo_runs: 3,
-            noise_level: 0.05,
-            ..Default::default()
-        });
+        let mut sim = MultiAgentSimulator::new(
+            true,
+            SimulationConfig {
+                num_steps: 3,
+                monte_carlo_runs: 3,
+                noise_level: 0.05,
+                ..Default::default()
+            },
+        );
         sim.register_simulated_agent("d", AgentProfile::Debugger, "");
 
-        let out = sim.run_monte_carlo_collaboration(
-            "debug critical path",
-            vec!["d".into()],
-            None,
-        ).await;
+        let out = sim
+            .run_monte_carlo_collaboration("debug critical path", vec!["d".into()], None)
+            .await;
 
         assert!(out.confidence > 0.7);
         assert!(out.predicted_success_rate > 0.6);

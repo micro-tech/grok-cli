@@ -98,10 +98,7 @@ pub fn generate_summary(state: &IterationState) -> IterationSummary {
 /// Format an `IterationSummary` as a readable markdown-like string.
 pub fn format_summary(s: &IterationSummary) -> String {
     let mut out = String::new();
-    out.push_str(&format!(
-        "# HOH Iteration #{} Summary\n\n",
-        s.iteration_id
-    ));
+    out.push_str(&format!("# HOH Iteration #{} Summary\n\n", s.iteration_id));
     out.push_str(&format!("**Status:** {}\n", s.status));
     out.push_str(&format!(
         "**Generated:** {}\n\n",
@@ -120,7 +117,10 @@ pub fn format_summary(s: &IterationSummary) -> String {
     }
     out.push('\n');
 
-    out.push_str(&format!("## Patches Generated\n{}\n\n", s.patches_generated));
+    out.push_str(&format!(
+        "## Patches Generated\n{}\n\n",
+        s.patches_generated
+    ));
 
     out.push_str("## Test Results\n");
     match s.tests_passed {

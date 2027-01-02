@@ -12,7 +12,7 @@
 
 use std::collections::HashMap;
 
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 use serde::{Deserialize, Serialize};
 
 use crate::memory::replace_slot::{MemorySlot, SlotType};
@@ -133,7 +133,10 @@ impl MemoryManager {
     /// - After update, if the slot is over budget, we compact it immediately.
     pub fn update_slot(&mut self, name: &str, content: String) -> Result<()> {
         if !self.is_valid_slot_name(name) {
-            bail!("Unknown memory slot name: '{}'. Allowed: plan, working, context, errors, mem.0..mem.N", name);
+            bail!(
+                "Unknown memory slot name: '{}'. Allowed: plan, working, context, errors, mem.0..mem.N",
+                name
+            );
         }
 
         // Create indexed slot on demand if it doesn't exist yet (within configured range)
@@ -264,11 +267,7 @@ impl MemoryManager {
                 if let Some(concept_id) = slot.promote_to_okf() {
                     // Only promote if content is substantial
                     if slot.content.len() > 200 && slot.token_count() > 60 {
-                        Some((
-                            name.clone(),
-                            slot.content.clone(),
-                            concept_id,
-                        ))
+                        Some((name.clone(), slot.content.clone(), concept_id))
                     } else {
                         None
                     }
@@ -281,7 +280,11 @@ impl MemoryManager {
         for (name, content, suggested_id) in candidates {
             // Create a good title from the slot name + first line
             let first_line = content.lines().next().unwrap_or("Memory fact").trim();
-            let title = format!("{}: {}", name, first_line.chars().take(60).collect::<String>());
+            let title = format!(
+                "{}: {}",
+                name,
+                first_line.chars().take(60).collect::<String>()
+            );
 
             let body = format!(
                 "{}\n\n---\n*Promoted automatically from short-term memory slot `{}`*",
@@ -293,14 +296,25 @@ impl MemoryManager {
                 &title,
                 &body,
                 Some(&format!("Auto-promoted from /replace[{}] memory", name)),
-                Some(vec!["memory".to_string(), "short-term".to_string(), name.clone()]),
+                Some(vec![
+                    "memory".to_string(),
+                    "short-term".to_string(),
+                    name.clone(),
+                ]),
                 None,
                 Some(&suggested_id),
-            ).await {
+            )
+            .await
+            {
                 Ok(result) => {
                     // Extract the actual ID from the success message (very rough but works)
                     let concept_id = if result.contains("ID:") {
-                        result.split("ID:").nth(1).unwrap_or(&suggested_id).trim().to_string()
+                        result
+                            .split("ID:")
+                            .nth(1)
+                            .unwrap_or(&suggested_id)
+                            .trim()
+                            .to_string()
                     } else {
                         suggested_id
                     };
@@ -315,7 +329,11 @@ impl MemoryManager {
                     }
 
                     promoted.push(format!("{} → {}", name, concept_id));
-                    tracing::info!("Promoted memory slot '{}' to OKF concept {}", name, concept_id);
+                    tracing::info!(
+                        "Promoted memory slot '{}' to OKF concept {}",
+                        name,
+                        concept_id
+                    );
                 }
                 Err(e) => {
                     tracing::warn!("Failed to promote memory slot '{}': {}", name, e);
@@ -389,7 +407,9 @@ impl MemoryManager {
                     "working" => 1,
                     "context" => 2,
                     "errors" => 3,
-                    n if n.starts_with("mem.") => 10 + n.trim_start_matches("mem.").parse::<u32>().unwrap_or(99),
+                    n if n.starts_with("mem.") => {
+                        10 + n.trim_start_matches("mem.").parse::<u32>().unwrap_or(99)
+                    }
                     _ => 99,
                 };
                 order(a).cmp(&order(b))
@@ -437,15 +457,15 @@ impl MemoryManager {
         ];
 
         let mut sorted: Vec<_> = self.slots.iter().collect();
-        sorted.sort_by_key(|(name, _)| {
-            match name.as_str() {
-                "plan" => 0,
-                "working" => 1,
-                "context" => 2,
-                "errors" => 3,
-                n if n.starts_with("mem.") => 10 + n.trim_start_matches("mem.").parse::<u32>().unwrap_or(99),
-                _ => 99,
+        sorted.sort_by_key(|(name, _)| match name.as_str() {
+            "plan" => 0,
+            "working" => 1,
+            "context" => 2,
+            "errors" => 3,
+            n if n.starts_with("mem.") => {
+                10 + n.trim_start_matches("mem.").parse::<u32>().unwrap_or(99)
             }
+            _ => 99,
         });
 
         for (name, slot) in sorted {
@@ -470,8 +490,13 @@ impl MemoryManager {
             lines.push(String::new());
         }
 
-        lines.push("Use `/replace[slot] new content` or the `replace_memory_slot` tool to update.".to_string());
-        lines.push("Use `/memory promote` to move stable facts into long-term OKF storage.".to_string());
+        lines.push(
+            "Use `/replace[slot] new content` or the `replace_memory_slot` tool to update."
+                .to_string(),
+        );
+        lines.push(
+            "Use `/memory promote` to move stable facts into long-term OKF storage.".to_string(),
+        );
 
         lines.join("\n")
     }
@@ -533,8 +558,10 @@ mod tests {
     #[test]
     fn serialize_for_prompt_produces_labeled_sections() {
         let mut mgr = MemoryManager::new();
-        mgr.update_slot("plan", "1. Build the thing".into()).unwrap();
-        mgr.update_slot("working", "Currently editing foo.rs".into()).unwrap();
+        mgr.update_slot("plan", "1. Build the thing".into())
+            .unwrap();
+        mgr.update_slot("working", "Currently editing foo.rs".into())
+            .unwrap();
 
         let output = mgr.serialize_for_prompt(&[]);
 
@@ -551,7 +578,8 @@ mod tests {
             ..Default::default()
         });
 
-        mgr.update_slot("working", "hello world this is some content".into()).unwrap();
+        mgr.update_slot("working", "hello world this is some content".into())
+            .unwrap();
         assert!(mgr.total_tokens() > 0);
 
         // With very low threshold it should have auto-compacted

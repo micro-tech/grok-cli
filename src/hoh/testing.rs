@@ -15,7 +15,11 @@ pub struct TestRunResult {
     pub exit_code: Option<i32>,
 }
 
-pub async fn run_testing(state: &mut IterationState, project_root: &std::path::Path, _hoh_data_dir: &std::path::Path) -> Result<TestRunResult, String> {
+pub async fn run_testing(
+    state: &mut IterationState,
+    project_root: &std::path::Path,
+    _hoh_data_dir: &std::path::Path,
+) -> Result<TestRunResult, String> {
     state.status = crate::hoh::state::IterationStatus::Testing;
 
     // IMPORTANT: Always run `cargo test` from the real project root, never from .grok/hoh/.
@@ -35,20 +39,44 @@ pub async fn run_testing(state: &mut IterationState, project_root: &std::path::P
             let mut fails = vec![];
             for line in combined.lines() {
                 let l = line.trim();
-                if l.contains("FAILED") || l.contains("error[") || l.contains("test ") && l.contains("FAILED") {
+                if l.contains("FAILED")
+                    || l.contains("error[")
+                    || l.contains("test ") && l.contains("FAILED")
+                {
                     fails.push(l.chars().take(120).collect());
-                    if fails.len() > 5 { break; }
+                    if fails.len() > 5 {
+                        break;
+                    }
                 }
             }
 
-            let summary = if success { "cargo test: PASSED".into() } else {
-                let tail = if combined.len() > 450 { &combined[combined.len()-450..] } else { &combined };
-                format!("cargo test: FAILED — {}", tail.chars().take(220).collect::<String>())
+            let summary = if success {
+                "cargo test: PASSED".into()
+            } else {
+                let tail = if combined.len() > 450 {
+                    &combined[combined.len() - 450..]
+                } else {
+                    &combined
+                };
+                format!(
+                    "cargo test: FAILED — {}",
+                    tail.chars().take(220).collect::<String>()
+                )
             };
 
-            let full = format!("=== HOH test ===\nSTDOUT:\n{}\nSTDERR:\n{}\n=== end ===", 
-                if stdout.is_empty() { "(empty)" } else { &stdout }, 
-                if stderr.is_empty() { "(empty)" } else { &stderr });
+            let full = format!(
+                "=== HOH test ===\nSTDOUT:\n{}\nSTDERR:\n{}\n=== end ===",
+                if stdout.is_empty() {
+                    "(empty)"
+                } else {
+                    &stdout
+                },
+                if stderr.is_empty() {
+                    "(empty)"
+                } else {
+                    &stderr
+                }
+            );
 
             TestRunResult {
                 passed: success,
@@ -64,9 +92,13 @@ pub async fn run_testing(state: &mut IterationState, project_root: &std::path::P
             raw_output: e.to_string(),
             failing_items: vec![e.to_string()],
             exit_code: None,
-        }
+        },
     };
 
-    state.summary = Some(format!("{} | Tests: {}", state.summary.clone().unwrap_or_default(), if res.passed { "PASSED" } else { "FAILED" }));
+    state.summary = Some(format!(
+        "{} | Tests: {}",
+        state.summary.clone().unwrap_or_default(),
+        if res.passed { "PASSED" } else { "FAILED" }
+    ));
     Ok(res)
 }

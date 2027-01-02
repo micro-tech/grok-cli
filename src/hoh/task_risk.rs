@@ -4,7 +4,12 @@ use crate::hoh::tasklist_adapter::Task;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, PartialOrd)]
-pub enum RiskLevel { Low, Medium, High, Critical }
+pub enum RiskLevel {
+    Low,
+    Medium,
+    High,
+    Critical,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RiskAssessment {
@@ -17,16 +22,16 @@ pub struct RiskAssessment {
 }
 
 static HIGH_RISK_KEYWORDS: &[(&str, f32, &str)] = &[
-    ("security",    0.20, "security-sensitive change"),
-    ("auth",        0.20, "authentication/authorization change"),
-    ("unsafe",      0.25, "unsafe Rust code"),
-    ("breaking",    0.20, "breaking API change"),
-    ("migration",   0.15, "data migration"),
-    ("delete",      0.15, "data deletion"),
-    ("public api",  0.15, "public API change"),
-    ("crypto",      0.20, "cryptographic operation"),
-    ("prod",        0.10, "production-affecting change"),
-    ("refactor",    0.08, "large-scale refactor"),
+    ("security", 0.20, "security-sensitive change"),
+    ("auth", 0.20, "authentication/authorization change"),
+    ("unsafe", 0.25, "unsafe Rust code"),
+    ("breaking", 0.20, "breaking API change"),
+    ("migration", 0.15, "data migration"),
+    ("delete", 0.15, "data deletion"),
+    ("public api", 0.15, "public API change"),
+    ("crypto", 0.20, "cryptographic operation"),
+    ("prod", 0.10, "production-affecting change"),
+    ("refactor", 0.08, "large-scale refactor"),
 ];
 
 pub fn assess_risk(task: &Task) -> RiskAssessment {
@@ -57,7 +62,9 @@ pub fn assess_risk(task: &Task) -> RiskAssessment {
     score = score.clamp(0.0, 1.0);
 
     // Generate mitigations
-    if score > 0.15 { mitigations.push("Add comprehensive tests before merging".to_string()); }
+    if score > 0.15 {
+        mitigations.push("Add comprehensive tests before merging".to_string());
+    }
     if text.contains("security") || text.contains("auth") {
         mitigations.push("Request security review".to_string());
     }
@@ -75,10 +82,16 @@ pub fn assess_risk(task: &Task) -> RiskAssessment {
         s if s < 0.15 => RiskLevel::Low,
         s if s < 0.35 => RiskLevel::Medium,
         s if s < 0.60 => RiskLevel::High,
-        _             => RiskLevel::Critical,
+        _ => RiskLevel::Critical,
     };
 
-    RiskAssessment { task_id: task.id, risk_level, risk_score: score, risk_factors: factors, mitigations }
+    RiskAssessment {
+        task_id: task.id,
+        risk_level,
+        risk_score: score,
+        risk_factors: factors,
+        mitigations,
+    }
 }
 
 pub fn assess_all(tasks: &[Task]) -> Vec<RiskAssessment> {
@@ -90,12 +103,21 @@ mod tests {
     use super::*;
 
     fn t(id: u64, title: &str, desc: &str) -> Task {
-        Task { id, title: title.to_string(), description: desc.to_string(), ..Default::default() }
+        Task {
+            id,
+            title: title.to_string(),
+            description: desc.to_string(),
+            ..Default::default()
+        }
     }
 
     #[test]
     fn test_security_task_is_high_risk() {
-        let task = t(1, "Update auth security system", "security-sensitive breaking change");
+        let task = t(
+            1,
+            "Update auth security system",
+            "security-sensitive breaking change",
+        );
         let r = assess_risk(&task);
         assert!(r.risk_score > 0.3);
         assert!(!r.mitigations.is_empty());

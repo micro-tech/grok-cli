@@ -211,10 +211,8 @@ pub async fn start_interactive_mode(
     // session so follow-up turns hit the cache instead of rebilling the
     // full prompt (sent as the `x-grok-conv-id` header).
     if config.network.prompt_cache_enabled {
-        client = client.with_prompt_cache_key(format!(
-            "grok-cli-interactive-{}",
-            session.session_id
-        ));
+        client =
+            client.with_prompt_cache_key(format!("grok-cli-interactive-{}", session.session_id));
     }
 
     // Display startup elements
@@ -1384,13 +1382,12 @@ async fn send_to_grok(
             use crate::cot_guard::clean_and_assert_no_cot;
 
             // Clean the message with strong debug guard (panics in dev if CoT leaks)
-            let clean_msg = clean_and_assert_no_cot(
-                serde_json::to_value(&response_with_finish.message)?
-            );
+            let clean_msg =
+                clean_and_assert_no_cot(serde_json::to_value(&response_with_finish.message)?);
 
             // Parse back for tool handling if needed
-            let response_msg: grok_api::Message = serde_json::from_value(clean_msg)
-                .unwrap_or(response_with_finish.message.clone());
+            let response_msg: grok_api::Message =
+                serde_json::from_value(clean_msg).unwrap_or(response_with_finish.message.clone());
 
             clear_current_line();
 
@@ -1432,13 +1429,18 @@ async fn send_to_grok(
                     .collect();
                 use crate::utils::messages::assistant_with_tool_calls;
                 messages.push(assistant_with_tool_calls(
-                    if content_str.is_empty() { None } else { Some(content_str) },
+                    if content_str.is_empty() {
+                        None
+                    } else {
+                        Some(content_str)
+                    },
                     tool_calls_json,
                 ));
 
                 // 2. Execute each tool and add its result to messages
                 for tool_call in &tool_calls {
-                    let output = execute_tool_call_interactive(tool_call, &security).await
+                    let output = execute_tool_call_interactive(tool_call, &security)
+                        .await
                         .unwrap_or_else(|e| format!("Error dispatching tool: {}", e));
                     messages.push(tool_result_capped(
                         &tool_call.id,
@@ -1473,11 +1475,10 @@ async fn send_to_grok(
                 };
                 clear_current_line();
 
-                let clean_follow = clean_and_assert_no_cot(
-                    serde_json::to_value(&follow_up.message)?
-                );
-                current_response = serde_json::from_value(clean_follow)
-                    .unwrap_or(follow_up.message);
+                let clean_follow =
+                    clean_and_assert_no_cot(serde_json::to_value(&follow_up.message)?);
+                current_response =
+                    serde_json::from_value(clean_follow).unwrap_or(follow_up.message);
             }
             // ── End agentic tool loop ──────────────────────────────────────────────────
 

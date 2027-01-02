@@ -309,9 +309,13 @@ pub fn parse_slash_command(message: &str) -> Option<SlashCommand> {
             if args.is_empty() || lower == "show" {
                 Some(SlashCommand::Cot { enabled: None })
             } else if lower == "on" || lower == "true" || lower == "yes" {
-                Some(SlashCommand::Cot { enabled: Some(true) })
+                Some(SlashCommand::Cot {
+                    enabled: Some(true),
+                })
             } else if lower == "off" || lower == "false" || lower == "no" {
-                Some(SlashCommand::Cot { enabled: Some(false) })
+                Some(SlashCommand::Cot {
+                    enabled: Some(false),
+                })
             } else {
                 None
             }
@@ -884,9 +888,10 @@ pub fn handle_builtin(cmd: &SlashCommand) -> Option<BuiltinResult> {
         SlashCommand::Okf { query } => Some(BuiltinResult::ShowOkf(query.clone())),
         SlashCommand::Compress => Some(BuiltinResult::ForceCompress),
         SlashCommand::Cot { enabled } => Some(BuiltinResult::SetShowThinking(*enabled)),
-        SlashCommand::ReplaceMemory { slot, content } => {
-            Some(BuiltinResult::ReplaceMemory { slot: slot.clone(), content: content.clone() })
-        }
+        SlashCommand::ReplaceMemory { slot, content } => Some(BuiltinResult::ReplaceMemory {
+            slot: slot.clone(),
+            content: content.clone(),
+        }),
         SlashCommand::Memory { subcommand } => {
             let promote = subcommand == "promote";
             Some(BuiltinResult::ShowMemory { promote })
@@ -1846,8 +1851,7 @@ mod tests {
             BuiltinResult::ClearRole => {}
             BuiltinResult::ShowHandoffs => {}
             BuiltinResult::ShowMemory { .. } => {}
-            BuiltinResult::Repush => {}
-            // Intentionally no wildcard. Add new arms above when extending the enum.
+            BuiltinResult::Repush => {} // Intentionally no wildcard. Add new arms above when extending the enum.
         };
 
         let _ = match show_mem {

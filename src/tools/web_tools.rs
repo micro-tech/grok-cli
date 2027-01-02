@@ -64,7 +64,8 @@ pub async fn web_search(query: &str, _ctx: &ToolContext) -> Result<String> {
         match duckduckgo_search(query).await {
             Ok(result) => return Ok(result),
             Err(e) if attempt < MAX_RETRIES && crate::utils::network::detect_network_drop(&e) => {
-                let delay = crate::utils::network::RetryPolicy::default_starlink().delay_for_attempt(attempt);
+                let delay = crate::utils::network::RetryPolicy::default_starlink()
+                    .delay_for_attempt(attempt);
                 warn!(
                     attempt = attempt + 1,
                     max_attempts = MAX_RETRIES + 1,
@@ -136,7 +137,7 @@ fn check_fetch_target(url: &reqwest::Url, resolved_ips: &[std::net::IpAddr]) -> 
             return Err(anyhow!(
                 "SSRF guard: refusing to fetch URL with scheme '{}' — only http/https are allowed",
                 other
-            ))
+            ));
         }
     }
     if !url.username().is_empty() || url.password().is_some() {
@@ -170,8 +171,8 @@ fn check_fetch_target(url: &reqwest::Url, resolved_ips: &[std::net::IpAddr]) -> 
 /// here is defense for the common static cases, alongside the tool-approval
 /// gate.
 pub(crate) async fn check_fetch_url_allowed(url: &str) -> Result<()> {
-    let parsed =
-        reqwest::Url::parse(url).map_err(|e| anyhow!("SSRF guard: invalid URL '{}': {}", url, e))?;
+    let parsed = reqwest::Url::parse(url)
+        .map_err(|e| anyhow!("SSRF guard: invalid URL '{}': {}", url, e))?;
 
     // Fast path: IP literal — no DNS needed.
     if let Some(host) = parsed.host_str() {
@@ -236,9 +237,7 @@ static NO_REDIRECT_HTTP_CLIENT: LazyLock<Client> = LazyLock::new(|| {
         .timeout(Duration::from_secs(300))
         .connect_timeout(Duration::from_secs(15))
         .pool_idle_timeout(Duration::from_secs(90))
-        .user_agent(
-            "Mozilla/5.0 (compatible; grok-cli/0.2; +https://github.com/grok-cli/grok-cli)",
-        )
+        .user_agent("Mozilla/5.0 (compatible; grok-cli/0.2; +https://github.com/grok-cli/grok-cli)")
         .redirect(reqwest::redirect::Policy::none())
         .build()
         .expect("FATAL: failed to construct no-redirect HTTP client for web_fetch")
@@ -347,8 +346,11 @@ pub async fn web_fetch(url: &str, _ctx: &ToolContext) -> Result<String> {
                         .unwrap_or(&text);
                     return Ok(truncated.to_string());
                 }
-                Err(e) if attempt < MAX_RETRIES && crate::utils::network::detect_network_drop(&e) => {
-                    let delay = crate::utils::network::RetryPolicy::default_starlink().delay_for_attempt(attempt);
+                Err(e)
+                    if attempt < MAX_RETRIES && crate::utils::network::detect_network_drop(&e) =>
+                {
+                    let delay = crate::utils::network::RetryPolicy::default_starlink()
+                        .delay_for_attempt(attempt);
                     warn!(
                         attempt = attempt + 1,
                         max_attempts = MAX_RETRIES + 1,
@@ -503,7 +505,10 @@ mod tests {
     #[test]
     fn resolve_redirect_location_garbage_returns_error_not_panic() {
         let result = resolve_redirect_location("http://example.com/", "http://exa mple.com/");
-        assert!(result.is_err(), "unparseable Location must error, not panic");
+        assert!(
+            result.is_err(),
+            "unparseable Location must error, not panic"
+        );
     }
 
     #[tokio::test]
@@ -519,16 +524,16 @@ mod tests {
         // Use the centralized client from utils::http (Task 281).
         // The counter lives in crate::utils::http.
         let _ = crate::utils::http::get_http_client();
-        let count_after_first = crate::utils::http::CLIENT_CREATION_COUNT
-            .load(std::sync::atomic::Ordering::Relaxed);
+        let count_after_first =
+            crate::utils::http::CLIENT_CREATION_COUNT.load(std::sync::atomic::Ordering::Relaxed);
 
         let _ = crate::utils::http::get_http_client();
-        let count_after_second = crate::utils::http::CLIENT_CREATION_COUNT
-            .load(std::sync::atomic::Ordering::Relaxed);
+        let count_after_second =
+            crate::utils::http::CLIENT_CREATION_COUNT.load(std::sync::atomic::Ordering::Relaxed);
 
         let _ = crate::utils::http::get_http_client();
-        let count_after_third = crate::utils::http::CLIENT_CREATION_COUNT
-            .load(std::sync::atomic::Ordering::Relaxed);
+        let count_after_third =
+            crate::utils::http::CLIENT_CREATION_COUNT.load(std::sync::atomic::Ordering::Relaxed);
 
         assert_eq!(
             count_after_first, count_after_second,
@@ -564,10 +569,10 @@ mod ssrf_tests {
             "0.0.0.0",
             "255.255.255.255",
             "224.0.0.1",
-            "192.0.2.1",   // TEST-NET-1 documentation
-            "198.18.0.1",  // benchmarking
-            "240.1.2.3",   // reserved
-            "100.64.0.1",  // CGNAT
+            "192.0.2.1",  // TEST-NET-1 documentation
+            "198.18.0.1", // benchmarking
+            "240.1.2.3",  // reserved
+            "100.64.0.1", // CGNAT
             "::1",
             "::",
             "fe80::1",
@@ -582,7 +587,12 @@ mod ssrf_tests {
 
     #[test]
     fn public_ips_allowed() {
-        for s in ["93.184.216.34", "8.8.8.8", "1.1.1.1", "2606:4700:4700::1111"] {
+        for s in [
+            "93.184.216.34",
+            "8.8.8.8",
+            "1.1.1.1",
+            "2606:4700:4700::1111",
+        ] {
             assert!(!fetch_ip_is_blocked(&ip(s)), "{} must be allowed", s);
         }
     }

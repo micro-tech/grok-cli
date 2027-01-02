@@ -17,13 +17,13 @@ pub struct CreativityIdea {
     pub id: String,
     pub title: String,
     pub description: String,
-    pub novelty_score: f32,      // 0.0 - 1.0
-    pub feasibility_score: f32,  // 0.0 - 1.0
-    pub alignment_score: f32,    // 0.0 - 1.0
+    pub novelty_score: f32,     // 0.0 - 1.0
+    pub feasibility_score: f32, // 0.0 - 1.0
+    pub alignment_score: f32,   // 0.0 - 1.0
     pub overall_score: f32,
     pub source: IdeaSource,
     pub tags: Vec<String>,
-    pub provenance: String,      // What inspired this idea
+    pub provenance: String, // What inspired this idea
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
@@ -68,11 +68,23 @@ impl CreativityEngine {
     fn seed_known_concepts(&mut self) {
         // Seed with current HOH + Grok-CLI architectural concepts
         let seeds = vec![
-            "outer_loop", "tasklist_adapter", "architecture_evolution",
-            "autonomous_refactoring", "specialized_agents", "multi_agent",
-            "planner", "patch_capture", "helix_evaluation", "continual_improvement",
-            "meta_planning", "governance", "self_refinement", "agent_ecosystem",
-            "okf_knowledge", "simulation_mode", "iteration_state",
+            "outer_loop",
+            "tasklist_adapter",
+            "architecture_evolution",
+            "autonomous_refactoring",
+            "specialized_agents",
+            "multi_agent",
+            "planner",
+            "patch_capture",
+            "helix_evaluation",
+            "continual_improvement",
+            "meta_planning",
+            "governance",
+            "self_refinement",
+            "agent_ecosystem",
+            "okf_knowledge",
+            "simulation_mode",
+            "iteration_state",
         ];
         for s in seeds {
             self.known_concepts.insert(s.to_string());
@@ -98,7 +110,10 @@ impl CreativityEngine {
 
         // 3. LLM-augmented ideas (when not in strict simulation)
         if !self.simulation_mode {
-            if let Ok(llm_ideas) = self.generate_llm_ideas(goals, recent_tasks, count / 2).await {
+            if let Ok(llm_ideas) = self
+                .generate_llm_ideas(goals, recent_tasks, count / 2)
+                .await
+            {
                 ideas.extend(llm_ideas);
             }
         } else {
@@ -118,7 +133,11 @@ impl CreativityEngine {
         Ok(ideas)
     }
 
-    fn generate_heuristic_ideas(&self, goals: &[String], recent_tasks: &[String]) -> Vec<CreativityIdea> {
+    fn generate_heuristic_ideas(
+        &self,
+        goals: &[String],
+        recent_tasks: &[String],
+    ) -> Vec<CreativityIdea> {
         let mut ideas = vec![];
 
         let goal_text = goals.join(" ").to_lowercase();
@@ -173,7 +192,11 @@ impl CreativityEngine {
         ideas
     }
 
-    fn generate_mutation_ideas(&self, existing: &[CreativityIdea], count: usize) -> Vec<CreativityIdea> {
+    fn generate_mutation_ideas(
+        &self,
+        existing: &[CreativityIdea],
+        count: usize,
+    ) -> Vec<CreativityIdea> {
         let mut ideas = vec![];
 
         for (i, base) in existing.iter().take(count).enumerate() {
@@ -240,11 +263,28 @@ impl CreativityEngine {
 
         let combined = format!("{} {}", goals.join(" "), recent_tasks.join(" ")).to_lowercase();
 
-        let candidates = [("Autonomous Tool Synthesis Layer", "HOH learns to design and register new tools at runtime when it detects repeated workarounds."),
-            ("Cross-Iteration Memory Weaving", "Weave short-term memories from many iterations into a single queryable 'project soul' concept store."),
-            ("Predictive Stagnation Detector", "Use trajectory simulation to predict when the project is about to stop improving and trigger creative diversification."),
-            ("Self-Modifying Governance Constitution", "The governance rules themselves become evolvable code that HOH can propose amendments to (with extreme safeguards)."),
-            ("Idea Marketplace Between Agents", "Agents can publish, bid on, and trade creative ideas as first-class artifacts.")];
+        let candidates = [
+            (
+                "Autonomous Tool Synthesis Layer",
+                "HOH learns to design and register new tools at runtime when it detects repeated workarounds.",
+            ),
+            (
+                "Cross-Iteration Memory Weaving",
+                "Weave short-term memories from many iterations into a single queryable 'project soul' concept store.",
+            ),
+            (
+                "Predictive Stagnation Detector",
+                "Use trajectory simulation to predict when the project is about to stop improving and trigger creative diversification.",
+            ),
+            (
+                "Self-Modifying Governance Constitution",
+                "The governance rules themselves become evolvable code that HOH can propose amendments to (with extreme safeguards).",
+            ),
+            (
+                "Idea Marketplace Between Agents",
+                "Agents can publish, bid on, and trade creative ideas as first-class artifacts.",
+            ),
+        ];
 
         for (i, (title, desc)) in candidates.iter().enumerate().take(count) {
             if combined.contains("agent") || combined.contains("creative") || i < 2 {
@@ -305,10 +345,17 @@ impl CreativityEngine {
         // Alignment with current goals
         let mut alignment: f32 = 0.55;
         let goal_text = goals.join(" ").to_lowercase();
-        if goal_text.contains("autonomous") || goal_text.contains("creative") || goal_text.contains("evolve") {
+        if goal_text.contains("autonomous")
+            || goal_text.contains("creative")
+            || goal_text.contains("evolve")
+        {
             alignment += 0.25;
         }
-        if idea.tags.iter().any(|t| goal_text.contains(&t.to_lowercase())) {
+        if idea
+            .tags
+            .iter()
+            .any(|t| goal_text.contains(&t.to_lowercase()))
+        {
             alignment += 0.15;
         }
         idea.alignment_score = alignment.clamp(0.1, 0.95);
@@ -337,7 +384,12 @@ impl CreativityEngine {
             .iter()
             .filter(|i| i.overall_score > 0.55)
             .take(max)
-            .map(|i| format!("{}: {} (score {:.2}, source={})", i.title, i.description, i.overall_score, i.source))
+            .map(|i| {
+                format!(
+                    "{}: {} (score {:.2}, source={})",
+                    i.title, i.description, i.overall_score, i.source
+                )
+            })
             .collect()
     }
 

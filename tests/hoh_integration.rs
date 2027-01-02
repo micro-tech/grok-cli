@@ -55,7 +55,10 @@ async fn test_simulation_zero_side_effects() {
         .flatten()
         .filter(|e| e.file_type().is_file())
         .filter_map(|e| {
-            e.metadata().ok().and_then(|m| m.modified().ok()).map(|mt| (e.path().to_path_buf(), mt))
+            e.metadata()
+                .ok()
+                .and_then(|m| m.modified().ok())
+                .map(|mt| (e.path().to_path_buf(), mt))
         })
         .collect();
 
@@ -96,8 +99,14 @@ async fn test_simulation_records_events() {
     );
 
     // Verify event types are present
-    let has_plan = result.events.iter().any(|e| matches!(e, SimulationEvent::PlanCreated { .. }));
-    let has_eval = result.events.iter().any(|e| matches!(e, SimulationEvent::EvaluationComplete(_)));
+    let has_plan = result
+        .events
+        .iter()
+        .any(|e| matches!(e, SimulationEvent::PlanCreated { .. }));
+    let has_eval = result
+        .events
+        .iter()
+        .any(|e| matches!(e, SimulationEvent::EvaluationComplete(_)));
     assert!(has_plan, "PlanCreated event missing");
     assert!(has_eval, "EvaluationComplete event missing");
 }
@@ -105,7 +114,11 @@ async fn test_simulation_records_events() {
 /// Simulating the same iteration with the same seed gives identical scores.
 #[tokio::test]
 async fn test_simulation_deterministic_with_seed() {
-    let cfg = SimulationConfig { seed: 42, max_steps: 3, record_events: true };
+    let cfg = SimulationConfig {
+        seed: 42,
+        max_steps: 3,
+        record_events: true,
+    };
     let mut a = HOHSimulator::new(cfg.clone());
     let mut b = HOHSimulator::new(cfg);
 
@@ -113,13 +126,11 @@ async fn test_simulation_deterministic_with_seed() {
     let sb = b.run_simulation(5).await;
 
     assert_eq!(
-        sa.evaluations[0].helix_score,
-        sb.evaluations[0].helix_score,
+        sa.evaluations[0].helix_score, sb.evaluations[0].helix_score,
         "same seed must produce same helix score"
     );
     assert_eq!(
-        sa.evaluations[0].test_passed,
-        sb.evaluations[0].test_passed,
+        sa.evaluations[0].test_passed, sb.evaluations[0].test_passed,
         "same seed must produce same test outcome"
     );
 }

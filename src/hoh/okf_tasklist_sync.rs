@@ -76,10 +76,7 @@ impl OkfTaskListSyncer {
     /// loaded — never returns an error for missing OKF config.
     pub fn sync_from_global(&self, list: &TaskList) -> Vec<OkfSyncProposal> {
         let bundles = crate::tools::okf_tools::get_okf_bundles(None);
-        let concepts: Vec<&OkfConcept> = bundles
-            .iter()
-            .flat_map(|b| b.concepts.iter())
-            .collect();
+        let concepts: Vec<&OkfConcept> = bundles.iter().flat_map(|b| b.concepts.iter()).collect();
 
         if concepts.is_empty() {
             tracing::debug!("OkfTaskListSyncer: no OKF concepts loaded — skipping sync");
@@ -229,11 +226,7 @@ impl OkfTaskListSyncer {
         let new_desc = if concept.description.is_empty() {
             format!("[OKF: {}] {}", concept.r#type, concept.title)
         } else {
-            format!(
-                "[OKF: {}] {}",
-                concept.r#type,
-                concept.description.trim()
-            )
+            format!("[OKF: {}] {}", concept.r#type, concept.description.trim())
         };
 
         if new_desc.len() > task.description.len() + 10 {
@@ -298,19 +291,14 @@ impl OkfTaskListSyncer {
 
     /// Find the best-matching task for an OKF concept.
     /// Returns `(task, score)` when score ≥ [`MATCH_THRESHOLD`].
-    fn best_match<'t>(
-        &self,
-        concept: &OkfConcept,
-        tasks: &'t [Task],
-    ) -> Option<(&'t Task, f32)> {
+    fn best_match<'t>(&self, concept: &OkfConcept, tasks: &'t [Task]) -> Option<(&'t Task, f32)> {
         let mut best: Option<(&Task, f32)> = None;
 
         for task in tasks {
             let score = Self::relevance(concept, task);
-            if score >= MATCH_THRESHOLD
-                && best.is_none_or(|(_, s)| score > s) {
-                    best = Some((task, score));
-                }
+            if score >= MATCH_THRESHOLD && best.is_none_or(|(_, s)| score > s) {
+                best = Some((task, score));
+            }
         }
 
         best
@@ -395,11 +383,7 @@ impl OkfTaskListSyncer {
         } else {
             // Use first 600 chars of the OKF body as task details
             let body_preview: String = concept.body.chars().take(600).collect();
-            format!(
-                "[OKF: {}]\n\n{}",
-                concept.id,
-                body_preview.trim()
-            )
+            format!("[OKF: {}]\n\n{}", concept.id, body_preview.trim())
         };
 
         let test_strategy = match concept.r#type.to_lowercase().as_str() {
@@ -524,7 +508,13 @@ mod tests {
 
     #[test]
     fn relevance_high_for_title_overlap() {
-        let c = concept("auth/oauth", "OAuth Integration", "API", "OAuth 2.0 flow", &[]);
+        let c = concept(
+            "auth/oauth",
+            "OAuth Integration",
+            "API",
+            "OAuth 2.0 flow",
+            &[],
+        );
         let t = task(1, "Implement OAuth integration for login", "medium");
         let score = OkfTaskListSyncer::relevance(&c, &t);
         assert!(
@@ -535,7 +525,13 @@ mod tests {
 
     #[test]
     fn relevance_low_for_unrelated() {
-        let c = concept("db/orders", "Orders Table", "BigQuery Table", "Order data", &[]);
+        let c = concept(
+            "db/orders",
+            "Orders Table",
+            "BigQuery Table",
+            "Order data",
+            &[],
+        );
         let t = task(1, "Write release notes", "low");
         let score = OkfTaskListSyncer::relevance(&c, &t);
         assert!(
@@ -546,7 +542,13 @@ mod tests {
 
     #[test]
     fn relevance_id_slug_contributes() {
-        let c = concept("hoh/tasklist_adapter", "TaskList Adapter", "Module", "", &[]);
+        let c = concept(
+            "hoh/tasklist_adapter",
+            "TaskList Adapter",
+            "Module",
+            "",
+            &[],
+        );
         let t = task(1, "Improve the tasklist adapter load path", "medium");
         let score = OkfTaskListSyncer::relevance(&c, &t);
         assert!(
@@ -621,7 +623,15 @@ mod tests {
         s.max_new_tasks = 2;
 
         let concepts: Vec<OkfConcept> = (1..=10)
-            .map(|i| concept(&format!("new/concept-{}", i), &format!("Concept {}", i), "Module", "", &[]))
+            .map(|i| {
+                concept(
+                    &format!("new/concept-{}", i),
+                    &format!("Concept {}", i),
+                    "Module",
+                    "",
+                    &[],
+                )
+            })
             .collect();
         let refs: Vec<&OkfConcept> = concepts.iter().collect();
         let list = task_list(vec![]);
@@ -693,7 +703,9 @@ mod tests {
         let proposals = s.sync_with_concepts(&[&c], &list);
 
         assert!(
-            !proposals.iter().any(|p| matches!(p.mutation, TaskMutation::SetPriority { .. })),
+            !proposals
+                .iter()
+                .any(|p| matches!(p.mutation, TaskMutation::SetPriority { .. })),
             "no priority elevation when task is already high"
         );
     }
@@ -715,7 +727,9 @@ mod tests {
         let proposals = s.sync_with_concepts(&[&c], &list);
 
         assert!(
-            proposals.iter().any(|p| matches!(p.mutation, TaskMutation::SetDescription { task_id: 10, .. })),
+            proposals
+                .iter()
+                .any(|p| matches!(p.mutation, TaskMutation::SetDescription { task_id: 10, .. })),
             "should propose SetDescription for task with empty description"
         );
     }
@@ -731,7 +745,9 @@ mod tests {
         let proposals = s.sync_with_concepts(&[&c], &list);
 
         assert!(
-            !proposals.iter().any(|p| matches!(p.mutation, TaskMutation::SetDescription { .. })),
+            !proposals
+                .iter()
+                .any(|p| matches!(p.mutation, TaskMutation::SetDescription { .. })),
             "should not enrich a task that already has a long description"
         );
     }
@@ -753,7 +769,10 @@ mod tests {
         let proposals = s.sync_with_concepts(&[&c], &list);
 
         assert!(
-            proposals.iter().any(|p| matches!(p.mutation, TaskMutation::SetTestStrategy { task_id: 20, .. })),
+            proposals.iter().any(|p| matches!(
+                p.mutation,
+                TaskMutation::SetTestStrategy { task_id: 20, .. }
+            )),
             "should inject testStrategy for Runbook concept"
         );
     }
@@ -766,7 +785,9 @@ mod tests {
         let list = task_list(vec![t]);
         let proposals = s.sync_with_concepts(&[&c], &list);
         assert!(
-            !proposals.iter().any(|p| matches!(p.mutation, TaskMutation::SetTestStrategy { .. })),
+            !proposals
+                .iter()
+                .any(|p| matches!(p.mutation, TaskMutation::SetTestStrategy { .. })),
             "should not inject testStrategy for non-actionable concept types"
         );
     }

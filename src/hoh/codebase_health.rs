@@ -44,13 +44,17 @@ fn count_pattern(project_root: &Path, pattern: &str) -> usize {
 
 /// Produce a comprehensive health report.
 pub fn analyze_health(project_root: &Path, run_tools: bool) -> HealthReport {
-    let clippy_warnings = if run_tools { run_clippy(project_root) } else { 0 };
+    let clippy_warnings = if run_tools {
+        run_clippy(project_root)
+    } else {
+        0
+    };
     let todo_count = count_pattern(project_root, "TODO");
     let unwrap_count = count_pattern(project_root, ".unwrap()");
 
     // Estimate test count from #[test] attributes
-    let test_count = count_pattern(project_root, "#[test]")
-        + count_pattern(project_root, "#[tokio::test]");
+    let test_count =
+        count_pattern(project_root, "#[test]") + count_pattern(project_root, "#[tokio::test]");
 
     let dead_code_warnings = if run_tools {
         Command::new("cargo")
@@ -63,29 +67,45 @@ pub fn analyze_health(project_root: &Path, run_tools: bool) -> HealthReport {
                 out.lines().filter(|l| l.contains("dead_code")).count()
             })
             .unwrap_or(0)
-    } else { 0 };
+    } else {
+        0
+    };
 
     let mut issues = Vec::new();
     let mut recommendations = Vec::new();
 
-    if clippy_warnings > 10 { issues.push(format!("{} clippy warnings", clippy_warnings)); }
-    if todo_count > 20       { issues.push(format!("{} TODO comments", todo_count)); }
-    if unwrap_count > 50     { issues.push(format!("{} .unwrap() calls", unwrap_count));
-                               recommendations.push("Replace .unwrap() with ? or proper error handling".to_string()); }
-    if test_count < 10       { issues.push("Low test count".to_string());
-                               recommendations.push("Add more unit and integration tests".to_string()); }
+    if clippy_warnings > 10 {
+        issues.push(format!("{} clippy warnings", clippy_warnings));
+    }
+    if todo_count > 20 {
+        issues.push(format!("{} TODO comments", todo_count));
+    }
+    if unwrap_count > 50 {
+        issues.push(format!("{} .unwrap() calls", unwrap_count));
+        recommendations.push("Replace .unwrap() with ? or proper error handling".to_string());
+    }
+    if test_count < 10 {
+        issues.push("Low test count".to_string());
+        recommendations.push("Add more unit and integration tests".to_string());
+    }
 
     // Score: start at 1.0, subtract penalties
     let score = (1.0
         - (clippy_warnings as f32 * 0.005).min(0.3)
         - (todo_count as f32 * 0.002).min(0.2)
         - (unwrap_count as f32 * 0.001).min(0.2)
-        - if test_count < 10 { 0.2 } else { 0.0 }
-    ).max(0.0);
+        - if test_count < 10 { 0.2 } else { 0.0 })
+    .max(0.0);
 
     HealthReport {
-        clippy_warnings, test_count, todo_count, unwrap_count,
-        dead_code_warnings, health_score: score, issues, recommendations,
+        clippy_warnings,
+        test_count,
+        todo_count,
+        unwrap_count,
+        dead_code_warnings,
+        health_score: score,
+        issues,
+        recommendations,
     }
 }
 

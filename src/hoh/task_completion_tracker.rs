@@ -15,7 +15,7 @@ pub struct TaskCompletionRecord {
     pub completed_at: u64,
     pub started_at: Option<u64>,
     pub duration_secs: Option<u64>,
-    pub quality_score: Option<f32>,      // 0.0 - 1.0
+    pub quality_score: Option<f32>, // 0.0 - 1.0
     pub test_pass_rate: Option<f32>,
     pub notes: String,
 }

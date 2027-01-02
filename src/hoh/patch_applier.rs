@@ -4,7 +4,7 @@
 //! Respects simulation mode, AutonomyLevel, and basic safety.
 //! This turns captured metadata into actual file changes.
 
-use crate::hoh::state::{PatchSet, HOHError};
+use crate::hoh::state::{HOHError, PatchSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use tracing::{info, warn};
@@ -88,10 +88,7 @@ fn is_path_in_jail(path: &Path, jail: &Path) -> bool {
 }
 
 /// Main entry point: apply a PatchSet safely.
-pub async fn apply_patch(
-    patch: &PatchSet,
-    config: &ApplyConfig,
-) -> Result<ApplyResult, HOHError> {
+pub async fn apply_patch(patch: &PatchSet, config: &ApplyConfig) -> Result<ApplyResult, HOHError> {
     let mut result = ApplyResult::default();
 
     if patch.files_changed.is_empty() {
@@ -135,7 +132,9 @@ pub async fn apply_patch(
             if let Ok(content) = fs::read_to_string(file) {
                 let backup_path = backup_dir.join(file.replace(['/', '\\'], "_"));
                 if let Err(e) = fs::write(&backup_path, content) {
-                    result.errors.push(format!("backup failed for {}: {}", file, e));
+                    result
+                        .errors
+                        .push(format!("backup failed for {}: {}", file, e));
                 }
             }
         }
@@ -157,8 +156,13 @@ pub async fn apply_patch(
         };
 
         if target_content.trim().is_empty() {
-            warn!("apply_patch: patch {} has empty content for {}", patch.id, file_path);
-            result.errors.push(format!("empty content for {}", file_path));
+            warn!(
+                "apply_patch: patch {} has empty content for {}",
+                patch.id, file_path
+            );
+            result
+                .errors
+                .push(format!("empty content for {}", file_path));
             continue;
         }
 
@@ -184,7 +188,9 @@ pub async fn apply_patch(
         if let Some(parent) = path.parent() {
             if !parent.exists() {
                 if let Err(e) = fs::create_dir_all(parent) {
-                    result.errors.push(format!("mkdir failed for {}: {}", file_path, e));
+                    result
+                        .errors
+                        .push(format!("mkdir failed for {}: {}", file_path, e));
                     continue;
                 }
             }
@@ -192,7 +198,11 @@ pub async fn apply_patch(
 
         match fs::write(path, &target_content) {
             Ok(_) => {
-                info!("apply_patch: wrote {} ({} bytes)", file_path, target_content.len());
+                info!(
+                    "apply_patch: wrote {} ({} bytes)",
+                    file_path,
+                    target_content.len()
+                );
                 result.files_written.push(file_path.clone());
             }
             Err(e) => {
@@ -258,9 +268,7 @@ mod tests {
             intended_content: Some("hello world".into()),
         };
 
-        let result = apply_patch(&patch, &real_config(tmp.path()))
-            .await
-            .unwrap();
+        let result = apply_patch(&patch, &real_config(tmp.path())).await.unwrap();
 
         assert!(result.applied, "errors: {:?}", result.errors);
         assert_eq!(result.files_written.len(), 1);
@@ -287,9 +295,7 @@ mod tests {
             intended_content: Some("SHARED-BLOB".into()),
         };
 
-        let result = apply_patch(&patch, &real_config(tmp.path()))
-            .await
-            .unwrap();
+        let result = apply_patch(&patch, &real_config(tmp.path())).await.unwrap();
 
         assert!(!result.applied);
         assert!(result.files_written.is_empty());
@@ -356,13 +362,14 @@ mod tests {
             intended_content: Some("evil".into()),
         };
 
-        let result = apply_patch(&patch, &real_config(tmp.path()))
-            .await
-            .unwrap();
+        let result = apply_patch(&patch, &real_config(tmp.path())).await.unwrap();
 
         assert!(!result.applied);
         assert!(result.files_written.is_empty());
-        assert!(!target.exists(), "file outside the jail must not be written");
+        assert!(
+            !target.exists(),
+            "file outside the jail must not be written"
+        );
         assert!(
             result.errors.iter().any(|e| e.contains("jail")),
             "errors: {:?}",
@@ -390,9 +397,7 @@ mod tests {
             intended_content: Some("escape".into()),
         };
 
-        let result = apply_patch(&patch, &real_config(tmp.path()))
-            .await
-            .unwrap();
+        let result = apply_patch(&patch, &real_config(tmp.path())).await.unwrap();
 
         assert!(!result.applied);
         assert!(result.files_written.is_empty());

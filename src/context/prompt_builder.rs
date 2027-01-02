@@ -78,7 +78,10 @@ mod tests {
     fn test_prompt_cache_key() {
         // Key is derived from content hash + tool hashes — never the prompt length.
         let key = prompt_cache_key("test", &[]);
-        assert!(key.contains('-'), "key must separate prompt and tool hashes");
+        assert!(
+            key.contains('-'),
+            "key must separate prompt and tool hashes"
+        );
         assert!(!key.starts_with("4-"), "key must not leak prompt length");
         assert_eq!(key, prompt_cache_key("test", &[]), "key must be stable");
     }

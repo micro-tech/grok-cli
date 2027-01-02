@@ -139,11 +139,16 @@ pub fn generate_self_improvement_proposals(state: &IterationState) -> Vec<SelfIm
 
     // === Signal 3: Recurring improvement_suggestions theme ===
     if let Some(plan) = &state.plan {
-        let has_test_focus = plan.improvement_suggestions.iter().any(|s| {
-            s.to_lowercase().contains("test") || s.to_lowercase().contains("strategy")
-        });
+        let has_test_focus = plan
+            .improvement_suggestions
+            .iter()
+            .any(|s| s.to_lowercase().contains("test") || s.to_lowercase().contains("strategy"));
 
-        if has_test_focus && proposals.iter().all(|p| !matches!(p.target, ImprovementTarget::TestStrategyEnforcement)) {
+        if has_test_focus
+            && proposals
+                .iter()
+                .all(|p| !matches!(p.target, ImprovementTarget::TestStrategyEnforcement))
+        {
             proposals.push(
                 SelfImprovementProposal::new(
                     ImprovementTarget::PlannerPrompt,
@@ -191,7 +196,11 @@ mod tests {
 
         let props = generate_self_improvement_proposals(&state);
         assert!(!props.is_empty());
-        assert!(props.iter().any(|p| matches!(p.target, ImprovementTarget::HeuristicScoring)));
+        assert!(
+            props
+                .iter()
+                .any(|p| matches!(p.target, ImprovementTarget::HeuristicScoring))
+        );
     }
 
     #[test]
@@ -204,6 +213,10 @@ mod tests {
         });
 
         let props = generate_self_improvement_proposals(&state);
-        assert!(props.iter().any(|p| matches!(p.target, ImprovementTarget::PatchQuality)));
+        assert!(
+            props
+                .iter()
+                .any(|p| matches!(p.target, ImprovementTarget::PatchQuality))
+        );
     }
 }

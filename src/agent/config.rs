@@ -476,7 +476,7 @@ impl SubAgentConfig {
                  Use okf_lookup and okf_get whenever relevant knowledge exists in OKF bundles. \
                  Deliver feedback with the tone of someone who has seen one too many bad \
                  pull requests, but still cares enough to steer developers toward quality. \
-                 Always end with a clear verdict on the code’s overall health."
+                 Always end with a clear verdict on the code’s overall health.",
             )
             .allow_tools(vec![
                 "read_file",

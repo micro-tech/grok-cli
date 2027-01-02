@@ -4,7 +4,13 @@ use crate::hoh::state::PatchSet;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, PartialOrd)]
-pub enum PatchRiskLevel { Safe, Low, Medium, High, Critical }
+pub enum PatchRiskLevel {
+    Safe,
+    Low,
+    Medium,
+    High,
+    Critical,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PatchRiskScore {
@@ -16,16 +22,16 @@ pub struct PatchRiskScore {
 }
 
 static RISKY_PATTERNS: &[(&str, f32, &str)] = &[
-    ("auth",         0.20, "authentication-related change"),
-    ("security",     0.20, "security-sensitive area"),
-    ("unsafe",       0.25, "unsafe Rust code"),
-    ("breaking",     0.20, "breaking change"),
-    ("migration",    0.15, "data migration"),
-    ("main.rs",      0.10, "modifies entry point"),
-    ("config",       0.10, "configuration change"),
-    ("Cargo.toml",   0.15, "dependency change"),
-    ("delete",       0.15, "deletion operation"),
-    ("drop",         0.10, "resource drop"),
+    ("auth", 0.20, "authentication-related change"),
+    ("security", 0.20, "security-sensitive area"),
+    ("unsafe", 0.25, "unsafe Rust code"),
+    ("breaking", 0.20, "breaking change"),
+    ("migration", 0.15, "data migration"),
+    ("main.rs", 0.10, "modifies entry point"),
+    ("config", 0.10, "configuration change"),
+    ("Cargo.toml", 0.15, "dependency change"),
+    ("delete", 0.15, "deletion operation"),
+    ("drop", 0.10, "resource drop"),
 ];
 
 pub fn score_risk(patch: &PatchSet) -> PatchRiskScore {
@@ -49,22 +55,28 @@ pub fn score_risk(patch: &PatchSet) -> PatchRiskScore {
     risk_score = risk_score.clamp(0.0, 1.0);
 
     let risk_level = match risk_score {
-        s if s < 0.1  => PatchRiskLevel::Safe,
+        s if s < 0.1 => PatchRiskLevel::Safe,
         s if s < 0.25 => PatchRiskLevel::Low,
         s if s < 0.45 => PatchRiskLevel::Medium,
         s if s < 0.65 => PatchRiskLevel::High,
-        _             => PatchRiskLevel::Critical,
+        _ => PatchRiskLevel::Critical,
     };
 
     let required_approvals = match &risk_level {
-        PatchRiskLevel::Safe     => 0,
-        PatchRiskLevel::Low      => 0,
-        PatchRiskLevel::Medium   => 1,
-        PatchRiskLevel::High     => 2,
+        PatchRiskLevel::Safe => 0,
+        PatchRiskLevel::Low => 0,
+        PatchRiskLevel::Medium => 1,
+        PatchRiskLevel::High => 2,
         PatchRiskLevel::Critical => 3,
     };
 
-    PatchRiskScore { patch_id: patch.id.clone(), risk_level, risk_score, factors, required_approvals }
+    PatchRiskScore {
+        patch_id: patch.id.clone(),
+        risk_level,
+        risk_score,
+        factors,
+        required_approvals,
+    }
 }
 
 pub fn score_all_risk(patches: &[PatchSet]) -> Vec<PatchRiskScore> {
@@ -80,9 +92,14 @@ mod tests {
     use super::*;
 
     fn patch(id: &str, summary: &str, files: Vec<&str>) -> PatchSet {
-        PatchSet { id: id.to_string(), diff_summary: summary.to_string(),
+        PatchSet {
+            id: id.to_string(),
+            diff_summary: summary.to_string(),
             files_changed: files.into_iter().map(String::from).collect(),
-            source: "test".to_string(), timestamp: 0, intended_content: None }
+            source: "test".to_string(),
+            timestamp: 0,
+            intended_content: None,
+        }
     }
 
     #[test]
@@ -95,7 +112,11 @@ mod tests {
 
     #[test]
     fn test_security_patch_high_risk() {
-        let p = patch("p2", "Refactor auth security module with breaking changes", vec!["src/auth.rs", "src/security.rs"]);
+        let p = patch(
+            "p2",
+            "Refactor auth security module with breaking changes",
+            vec!["src/auth.rs", "src/security.rs"],
+        );
         let s = score_risk(&p);
         assert!(s.risk_score >= 0.45);
         assert!(s.required_approvals >= 2);

@@ -15,12 +15,14 @@
 //! - Track skill evolution across the ecosystem
 //! - Provide a clean "orchestrate" API for the rest of HOH
 
-use crate::hoh::state::HOHError;
-use crate::hoh::specialized_agents::{AgentProfile, choose_profile_for_action};
 use crate::hoh::agent_skill_evolution::AgentSkillEvolutionSystem;
-use crate::hoh::multi_agent_collaboration::MultiAgentCollaborationProtocol;
-use crate::hoh::multi_agent_simulation::{MultiAgentSimulator, SimulationConfig, SimulationOutcome};
 use crate::hoh::autonomous_refactoring::RefactoringAction;
+use crate::hoh::multi_agent_collaboration::MultiAgentCollaborationProtocol;
+use crate::hoh::multi_agent_simulation::{
+    MultiAgentSimulator, SimulationConfig, SimulationOutcome,
+};
+use crate::hoh::specialized_agents::{AgentProfile, choose_profile_for_action};
+use crate::hoh::state::HOHError;
 
 /// High-level request for multi-agent work.
 #[derive(Debug, Clone)]
@@ -70,11 +72,19 @@ impl MultiAgentOrchestrator {
     }
 
     /// Bootstrap an agent into the ecosystem (skill + registry).
-    pub fn bootstrap_agent(&mut self, agent_id: &str, profile: AgentProfile, extra_keywords: &[String]) {
-        self.skill_evolution.bootstrap_agent(agent_id, &profile, extra_keywords);
+    pub fn bootstrap_agent(
+        &mut self,
+        agent_id: &str,
+        profile: AgentProfile,
+        extra_keywords: &[String],
+    ) {
+        self.skill_evolution
+            .bootstrap_agent(agent_id, &profile, extra_keywords);
         let summary = self.skill_evolution.describe_skills(agent_id);
-        self.collaboration.register_agent(agent_id, Some(&profile), &summary);
-        self.simulator.register_simulated_agent(agent_id, profile, &summary);
+        self.collaboration
+            .register_agent(agent_id, Some(&profile), &summary);
+        self.simulator
+            .register_simulated_agent(agent_id, profile, &summary);
     }
 
     /// Main entry point: given a task, decide on agents and (optionally) simulate first.
@@ -103,7 +113,11 @@ impl MultiAgentOrchestrator {
         // 2. Assign IDs (in real system these would come from birth or registry)
         let mut agent_ids = vec![];
         for (i, profile) in candidates.iter().enumerate() {
-            let id = format!("agent-{}-{}", profile.name().to_lowercase().replace(" ", "-"), i);
+            let id = format!(
+                "agent-{}-{}",
+                profile.name().to_lowercase().replace(" ", "-"),
+                i
+            );
             // Bootstrap if not already known
             if !self.simulator.agents.contains_key(&id) {
                 self.bootstrap_agent(&id, profile.clone(), &[]);
@@ -115,7 +129,8 @@ impl MultiAgentOrchestrator {
 
         // 3. Simulation phase (cheap prediction)
         if request.use_simulation_first && !agent_ids.is_empty() {
-            let sim_outcome = self.simulator
+            let sim_outcome = self
+                .simulator
                 .run_monte_carlo_collaboration(
                     &request.task_description,
                     agent_ids.clone(),
@@ -128,20 +143,28 @@ impl MultiAgentOrchestrator {
 
             // If simulation looks bad, we could adjust agents here (future enhancement)
             if sim_outcome.predicted_success_rate < 0.55 {
-                result.skill_evolution_events.push("Simulation suggested low success – consider different mix".into());
+                result
+                    .skill_evolution_events
+                    .push("Simulation suggested low success – consider different mix".into());
             }
         }
 
         // 4. Real execution path (or simulated real)
         if !self.simulation_mode && !agent_ids.is_empty() {
             // Use the collaboration protocol for real delegation
-            let (lead, _msg) = self.collaboration
-                .delegate("orchestrator", &request.task_description, Some(&self.skill_evolution))
+            let (lead, _msg) = self
+                .collaboration
+                .delegate(
+                    "orchestrator",
+                    &request.task_description,
+                    Some(&self.skill_evolution),
+                )
                 .await?;
 
             // Evolve skills based on "assumed" positive outcome for now
             // In real flow this would come after the work is done
-            let evo_events = self.skill_evolution
+            let evo_events = self
+                .skill_evolution
                 .evolve_skills(&lead, &request.task_description, true, 0.82, &[])
                 .await?;
 
@@ -153,7 +176,9 @@ impl MultiAgentOrchestrator {
         }
 
         // 5. Record a collaboration session for observability
-        let _sid = self.collaboration.start_session(&request.task_description, agent_ids.clone());
+        let _sid = self
+            .collaboration
+            .start_session(&request.task_description, agent_ids.clone());
 
         Ok(result)
     }
@@ -166,19 +191,29 @@ impl MultiAgentOrchestrator {
         if combined.contains("arch") || combined.contains("design") || combined.contains("layer") {
             profiles.push(AgentProfile::Architect);
         }
-        if combined.contains("test") || combined.contains("verify") || combined.contains("coverage") {
+        if combined.contains("test") || combined.contains("verify") || combined.contains("coverage")
+        {
             profiles.push(AgentProfile::Tester);
         }
         if combined.contains("bug") || combined.contains("debug") || combined.contains("fail") {
             profiles.push(AgentProfile::Debugger);
         }
-        if combined.contains("refactor") || combined.contains("clean") || combined.contains("extract") {
+        if combined.contains("refactor")
+            || combined.contains("clean")
+            || combined.contains("extract")
+        {
             profiles.push(AgentProfile::Refactorer);
         }
-        if combined.contains("multi") || combined.contains("collaborat") || combined.contains("agent") {
+        if combined.contains("multi")
+            || combined.contains("collaborat")
+            || combined.contains("agent")
+        {
             profiles.push(AgentProfile::Governor); // or a coordinator role
         }
-        if combined.contains("research") || combined.contains("knowledge") || combined.contains("okf") {
+        if combined.contains("research")
+            || combined.contains("knowledge")
+            || combined.contains("okf")
+        {
             profiles.push(AgentProfile::Researcher);
         }
 
@@ -233,7 +268,8 @@ mod tests {
         let mut orch = MultiAgentOrchestrator::new(true);
 
         let req = MultiAgentRequest {
-            task_description: "Improve multi-agent collaboration and add new architecture layer".to_string(),
+            task_description: "Improve multi-agent collaboration and add new architecture layer"
+                .to_string(),
             goals: vec!["better agents".into()],
             suggested_profiles: vec![AgentProfile::Architect, AgentProfile::Tester],
             use_simulation_first: true,
@@ -249,8 +285,13 @@ mod tests {
     #[test]
     fn test_infer_profiles() {
         let orch = MultiAgentOrchestrator::new(true);
-        let profiles = orch.infer_profiles_from_task("debug failing tests and refactor module", &[]);
+        let profiles =
+            orch.infer_profiles_from_task("debug failing tests and refactor module", &[]);
         assert!(profiles.iter().any(|p| matches!(p, AgentProfile::Debugger)));
-        assert!(profiles.iter().any(|p| matches!(p, AgentProfile::Tester | AgentProfile::Refactorer)));
+        assert!(
+            profiles
+                .iter()
+                .any(|p| matches!(p, AgentProfile::Tester | AgentProfile::Refactorer))
+        );
     }
 }

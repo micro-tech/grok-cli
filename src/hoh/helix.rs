@@ -27,7 +27,11 @@ pub async fn evaluate_patch_shape(patches: &[PatchSet]) -> EvaluationReport {
     let patch_count = patches.len();
     let files_changed: usize = patches.iter().map(|p| p.files_changed.len()).sum();
     let total_diff: usize = patches.iter().map(|p| p.diff_summary.len()).sum();
-    let avg_diff = if patch_count > 0 { total_diff as f32 / patch_count as f32 } else { 0.0 };
+    let avg_diff = if patch_count > 0 {
+        total_diff as f32 / patch_count as f32
+    } else {
+        0.0
+    };
 
     // Neutral base (not 0.65): this is a weak patch-shape signal, and it
     // must not inflate the meta score or the apply gate on its own.

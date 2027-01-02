@@ -105,7 +105,11 @@ mod tests {
             Some("call-1")
         );
         let content = msg.get("content").and_then(|c| c.as_str()).unwrap();
-        assert!(content.len() < 1100, "must be truncated, len={}", content.len());
+        assert!(
+            content.len() < 1100,
+            "must be truncated, len={}",
+            content.len()
+        );
         assert!(content.contains("TAIL_MARKER"), "tail must be kept");
         assert!(content.contains("earlier output truncated"));
     }
@@ -114,15 +118,15 @@ mod tests {
     fn test_tool_result_capped_zero_disables() {
         let big = "y".repeat(5000);
         let msg = tool_result_capped("call-2", big.clone(), 0);
-        assert_eq!(msg.get("content").and_then(|c| c.as_str()), Some(big.as_str()));
+        assert_eq!(
+            msg.get("content").and_then(|c| c.as_str()),
+            Some(big.as_str())
+        );
     }
 
     #[test]
     fn test_tool_result_capped_small_passthrough() {
         let msg = tool_result_capped("call-3", "small", 1000);
-        assert_eq!(
-            msg.get("content").and_then(|c| c.as_str()),
-            Some("small")
-        );
+        assert_eq!(msg.get("content").and_then(|c| c.as_str()), Some("small"));
     }
 }

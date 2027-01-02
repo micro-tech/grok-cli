@@ -147,7 +147,11 @@ impl MemorySlot {
     /// This is a deterministic, heuristic-based summarizer.
     /// Target reduction: 50-80% on verbose input while keeping key meaning.
     pub fn summarize(&self) -> String {
-        crate::memory::compaction::compact_content(&self.content, self.slot_type.clone(), self.max_tokens)
+        crate::memory::compaction::compact_content(
+            &self.content,
+            self.slot_type.clone(),
+            self.max_tokens,
+        )
     }
 
     /// In-place compaction of this slot.
@@ -158,7 +162,11 @@ impl MemorySlot {
         }
 
         let target = (self.max_tokens as f64 * 0.85) as usize; // aim for ~15% headroom
-        let compacted = crate::memory::compaction::compact_content(&self.content, self.slot_type.clone(), target);
+        let compacted = crate::memory::compaction::compact_content(
+            &self.content,
+            self.slot_type.clone(),
+            target,
+        );
 
         if compacted.len() < self.content.len() {
             self.content = compacted;
@@ -255,7 +263,10 @@ mod tests {
         slot.update(long_text);
 
         let summary = slot.summarize();
-        assert!(summary.len() < slot.content.len(), "summarize should reduce size when over budget");
+        assert!(
+            summary.len() < slot.content.len(),
+            "summarize should reduce size when over budget"
+        );
         assert!(crate::memory::compaction::estimate_tokens(&summary) <= 70);
     }
 
@@ -267,6 +278,9 @@ mod tests {
         slot.update(long_decision);
 
         let promoted = slot.promote_to_okf();
-        assert!(promoted.is_some(), "long stable content should trigger promotion heuristic");
+        assert!(
+            promoted.is_some(),
+            "long stable content should trigger promotion heuristic"
+        );
     }
 }

@@ -13,29 +13,35 @@
 //! - TaskSelectionEngine for scored + topologically-ordered scheduling (327.17)
 //! - Completion history feedback (327.6)
 
-use crate::hoh::state::{HOHError, HOHPlan};
-use crate::hoh::tasklist_adapter::{Task, TaskListAdapter};
-use crate::hoh::task_completion_tracker::TaskCompletionTracker;
-use crate::hoh::evolution_engine::TaskEvolutionEngine;
-use crate::hoh::architecture_evolution::ArchitectureEvolutionEngine;
-use crate::hoh::autonomous_refactoring::AutonomousRefactoringEngine;
-use crate::hoh::specialized_agents::{execute_with_specialized_agent, choose_profile_for_action, AgentProfile};
-use crate::hoh::creativity::CreativityEngine;
-use crate::hoh::generative_designer::GenerativeArchitectureDesigner;
-use crate::hoh::agent_lifecycle::{AgentLifecycleManager, RetirementAction};
 use crate::hoh::agent_birth::AgentBirthSystem;
 use crate::hoh::agent_evolution::AgentEvolutionSystem;
-use crate::hoh::multi_agent_simulation::{MultiAgentSimulator, SimulationConfig};
-use crate::hoh::multi_agent_orchestrator::{MultiAgentOrchestrator, MultiAgentRequest, OrchestrationResult};
-use crate::hoh::multi_domain::MultiDomainReasoner;
-use crate::hoh::governance::GovernanceEngine;
-use crate::hoh::ethics::EthicsEngine;
-use crate::hoh::meta_planning::MetaPlanningEngine;
-use crate::hoh::meta_evaluation::MetaEvaluationEngine;
-use crate::hoh::long_term_strategy::LongTermStrategyEngine;
+use crate::hoh::agent_lifecycle::{AgentLifecycleManager, RetirementAction};
+use crate::hoh::architecture_evolution::ArchitectureEvolutionEngine;
+use crate::hoh::autonomous_refactoring::AutonomousRefactoringEngine;
+use crate::hoh::creativity::CreativityEngine;
 use crate::hoh::cross_project_knowledge::CrossProjectKnowledgeTransfer;
-use crate::hoh::multi_project_orchestrator::{MultiProjectOrchestrator, MultiProjectRequest, ProjectRef};
+use crate::hoh::ethics::EthicsEngine;
+use crate::hoh::evolution_engine::TaskEvolutionEngine;
+use crate::hoh::generative_designer::GenerativeArchitectureDesigner;
+use crate::hoh::governance::GovernanceEngine;
+use crate::hoh::long_term_strategy::LongTermStrategyEngine;
+use crate::hoh::meta_evaluation::MetaEvaluationEngine;
+use crate::hoh::meta_planning::MetaPlanningEngine;
+use crate::hoh::multi_agent_orchestrator::{
+    MultiAgentOrchestrator, MultiAgentRequest, OrchestrationResult,
+};
+use crate::hoh::multi_agent_simulation::{MultiAgentSimulator, SimulationConfig};
+use crate::hoh::multi_domain::MultiDomainReasoner;
+use crate::hoh::multi_project_orchestrator::{
+    MultiProjectOrchestrator, MultiProjectRequest, ProjectRef,
+};
+use crate::hoh::specialized_agents::{
+    AgentProfile, choose_profile_for_action, execute_with_specialized_agent,
+};
+use crate::hoh::state::{HOHError, HOHPlan};
+use crate::hoh::task_completion_tracker::TaskCompletionTracker;
 use crate::hoh::task_selection::TaskSelectionEngine;
+use crate::hoh::tasklist_adapter::{Task, TaskListAdapter};
 use std::path::PathBuf;
 
 /// Enhanced planner that understands the task list.
@@ -44,7 +50,6 @@ pub struct HOHPlanner {
     adapter: TaskListAdapter,
     pub completion_tracker: TaskCompletionTracker,
     // evolution_engine is created on-demand in run_task_evolution to avoid ownership issues
-
     /// 327.2 + 327.5 + 327.17: Real selection + prioritization + scheduling engine.
     selection_engine: TaskSelectionEngine,
 
@@ -79,7 +84,9 @@ impl HOHPlanner {
         let before_problems = self.adapter.check_consistency(&before_list);
 
         let auto_apply = !self.adapter.is_simulation(); // 327.34: real autonomous evolution outside sim
-        let (proposals, results) = self.run_task_evolution(auto_apply, recent_helix).await
+        let (proposals, results) = self
+            .run_task_evolution(auto_apply, recent_helix)
+            .await
             .unwrap_or_default();
 
         if !proposals.is_empty() {
@@ -147,7 +154,9 @@ impl HOHPlanner {
 
         // 327.33 hard gate: if critical problems, force no auto-apply this round (safety)
         if has_critical && auto_apply {
-            tracing::warn!("HOH (327.33): Critical consistency problems detected — forcing evolution to propose-only this cycle");
+            tracing::warn!(
+                "HOH (327.33): Critical consistency problems detected — forcing evolution to propose-only this cycle"
+            );
             // We already ran with auto_apply; the gate is advisory here but logged strongly.
             // Future: we could re-run propose only, but for now the warning + suggestions are the enforcement signal.
         }
@@ -167,7 +176,15 @@ impl HOHPlanner {
         let mut creative_add_mutations: Vec<crate::hoh::task_mutation::TaskMutation> = Vec::new();
         let mut creativity_engine = CreativityEngine::new(self.adapter.is_simulation());
         let creative_ideas = creativity_engine
-            .generate_ideas(&goals, &before_list.tasks.iter().map(|t| t.title.clone()).collect::<Vec<_>>(), 5)
+            .generate_ideas(
+                &goals,
+                &before_list
+                    .tasks
+                    .iter()
+                    .map(|t| t.title.clone())
+                    .collect::<Vec<_>>(),
+                5,
+            )
             .await
             .unwrap_or_default();
 
@@ -178,11 +195,8 @@ impl HOHPlanner {
                 creative_ideas.len()
             );
 
-            creative_add_mutations = creativity_engine.ideas_to_add_task_mutations(
-                &creative_ideas,
-                2,
-                41000,
-            );
+            creative_add_mutations =
+                creativity_engine.ideas_to_add_task_mutations(&creative_ideas, 2, 41000);
 
             if !creative_add_mutations.is_empty() {
                 let adapter = self.adapter.clone_for_evolution();
@@ -195,7 +209,10 @@ impl HOHPlanner {
                         if rules.validate_mutation(mutation, &list.tasks).is_ok() {
                             if let Ok(res) = rules.apply_mutation(mutation, &mut list.tasks) {
                                 if res.success {
-                                    if let crate::hoh::task_mutation::TaskMutation::AddTask { new_task } = mutation {
+                                    if let crate::hoh::task_mutation::TaskMutation::AddTask {
+                                        new_task,
+                                    } = mutation
+                                    {
                                         newly_materialized.push(new_task.id);
                                     }
                                     applied += 1;
@@ -288,22 +305,24 @@ impl HOHPlanner {
         //   - Multi-signal prioritization (327.5)
         //   - Topological + score-based scheduling (327.17)
         //   - History / completion feedback (327.6)
-        let mut sel_config = TaskSelectionEngine::config_from_adapter(
-            &self.adapter,
-            8,
-            goals.clone(),
-        ).await.unwrap_or_default();
+        let mut sel_config =
+            TaskSelectionEngine::config_from_adapter(&self.adapter, 8, goals.clone())
+                .await
+                .unwrap_or_default();
 
         if let Some(score) = self.recent_helix_score {
             sel_config.helix_score = Some(score);
         }
         if !high_conf_refactor_keywords.is_empty() {
-            sel_config.okf_terms.extend(high_conf_refactor_keywords.clone());
+            sel_config
+                .okf_terms
+                .extend(high_conf_refactor_keywords.clone());
         }
 
         // 453 boost: strongly prefer newly materialized creative tasks + high-novelty ideas
         // This makes the TaskSelectionEngine naturally rank creative work high in the same cycle.
-        let creative_titles: Vec<String> = creative_ideas.iter()
+        let creative_titles: Vec<String> = creative_ideas
+            .iter()
             .filter(|i| i.overall_score >= 0.60)
             .map(|i| i.title.clone())
             .collect();
@@ -313,9 +332,17 @@ impl HOHPlanner {
         }
 
         // Also boost any creative task IDs we just materialized early
-        for cid in &creative_add_mutations.iter().filter_map(|m| {
-            if let crate::hoh::task_mutation::TaskMutation::AddTask { new_task } = m { Some(new_task.id) } else { None }
-        }).collect::<Vec<_>>() {
+        for cid in &creative_add_mutations
+            .iter()
+            .filter_map(|m| {
+                if let crate::hoh::task_mutation::TaskMutation::AddTask { new_task } = m {
+                    Some(new_task.id)
+                } else {
+                    None
+                }
+            })
+            .collect::<Vec<_>>()
+        {
             // Add a strong synthetic signal
             sel_config.okf_terms.push(format!("creative-{}", cid));
         }
@@ -327,7 +354,10 @@ impl HOHPlanner {
                 .await
                 .unwrap_or_default()
         } else {
-            self.selection_engine.schedule(&sel_config).await.unwrap_or_default()
+            self.selection_engine
+                .schedule(&sel_config)
+                .await
+                .unwrap_or_default()
         };
 
         // 327.17 rich observability
@@ -364,10 +394,17 @@ impl HOHPlanner {
         if !refactoring_actions.is_empty() {
             let arch_adapter = self.adapter.clone_for_evolution();
             let project_root = self.adapter.base_dir();
-            let refactor_engine = AutonomousRefactoringEngine::new_with_project_root(arch_adapter, self.adapter.is_simulation(), project_root);
+            let refactor_engine = AutonomousRefactoringEngine::new_with_project_root(
+                arch_adapter,
+                self.adapter.is_simulation(),
+                project_root,
+            );
 
             // A: Turn actions into AddTask mutations and apply (closes propose → work loop)
-            if let Ok(results) = refactor_engine.materialize_and_apply(&refactoring_actions).await {
+            if let Ok(results) = refactor_engine
+                .materialize_and_apply(&refactoring_actions)
+                .await
+            {
                 materialized_mutations = results;
                 if !materialized_mutations.is_empty() {
                     tracing::info!(
@@ -384,12 +421,16 @@ impl HOHPlanner {
                 if action.confidence >= 0.7 {
                     let patch = refactor_engine.refactoring_action_to_patch_stub(action);
                     generated_patches.push(patch.clone());
-                    tracing::info!("HOH (C): generated tiny safe patch stub for '{}'", action.title);
+                    tracing::info!(
+                        "HOH (C): generated tiny safe patch stub for '{}'",
+                        action.title
+                    );
                 }
             }
 
             // Extra tiny safe real patches for task metadata / comments (361.3)
-            let tiny_metadata_patches = refactor_engine.produce_tiny_safe_metadata_patches(&refactoring_actions);
+            let tiny_metadata_patches =
+                refactor_engine.produce_tiny_safe_metadata_patches(&refactoring_actions);
             if !tiny_metadata_patches.is_empty() {
                 tracing::info!(
                     count = tiny_metadata_patches.len(),
@@ -429,7 +470,10 @@ impl HOHPlanner {
         for action in &refactoring_actions {
             if action.confidence >= 0.65 {
                 let short_role = action.title.chars().take(24).collect::<String>();
-                let agent_id = format!("refactor-{}", action.id.replace(|c: char| !c.is_alphanumeric(), ""));
+                let agent_id = format!(
+                    "refactor-{}",
+                    action.id.replace(|c: char| !c.is_alphanumeric(), "")
+                );
                 lifecycle_mgr.register_agent(&agent_id, format!("{} (361.3)", short_role));
             }
         }
@@ -444,8 +488,14 @@ impl HOHPlanner {
 
             // Also feed profile risk tolerance into the agent for later retirement/governance decisions
             if let Some(agent) = lifecycle_mgr.agents.get_mut(&agent_id) {
-                agent.metrics.demonstrated_capabilities.push(format!("profile:{}", profile.name()));
-                agent.metrics.demonstrated_capabilities.push(format!("risk_tol:{:.2}", profile.risk_tolerance()));
+                agent
+                    .metrics
+                    .demonstrated_capabilities
+                    .push(format!("profile:{}", profile.name()));
+                agent
+                    .metrics
+                    .demonstrated_capabilities
+                    .push(format!("risk_tol:{:.2}", profile.risk_tolerance()));
             }
         }
 
@@ -454,7 +504,11 @@ impl HOHPlanner {
         if stats.total_completed > 0 && !lifecycle_mgr.agents.is_empty() {
             for (i, (_id, agent)) in lifecycle_mgr.agents.iter_mut().enumerate() {
                 if i % 2 == 0 {
-                    let q = if stats.high_quality_count > 0 { 0.78 } else { 0.55 };
+                    let q = if stats.high_quality_count > 0 {
+                        0.78
+                    } else {
+                        0.55
+                    };
                     agent.metrics.record_outcome(true, Some(q), 30.0);
                 }
             }
@@ -466,11 +520,15 @@ impl HOHPlanner {
         for decision in &retirement_decisions {
             match decision.suggested_action {
                 RetirementAction::Retire => {
-                    if let Some(ev) = lifecycle_mgr.retire_agent(&decision.agent_id, &decision.reason) {
+                    if let Some(ev) =
+                        lifecycle_mgr.retire_agent(&decision.agent_id, &decision.reason)
+                    {
                         lifecycle_events.push(ev.clone());
                         tracing::info!(
                             "HOH (403): Retired agent {} — {} (conf {:.2})",
-                            decision.agent_id, decision.reason, decision.confidence
+                            decision.agent_id,
+                            decision.reason,
+                            decision.confidence
                         );
                     }
                 }
@@ -500,7 +558,8 @@ impl HOHPlanner {
         // We still run the later 402 designer etc. using those early values.
 
         // 402: Generative Architecture Designer (builds directly on 401 CreativityEngine)
-        let mut generative_designer = GenerativeArchitectureDesigner::new(self.adapter.is_simulation());
+        let mut generative_designer =
+            GenerativeArchitectureDesigner::new(self.adapter.is_simulation());
         let architecture_designs = generative_designer
             .generate_designs(
                 &goals,
@@ -535,7 +594,11 @@ impl HOHPlanner {
         let birth_system = AgentBirthSystem::new(self.adapter.is_simulation());
 
         // Simple heuristic for recent pressure (can be made richer later)
-        let recent_failures = if self.completion_tracker.get_stats().high_quality_count == 0 { 2 } else { 0 };
+        let recent_failures = if self.completion_tracker.get_stats().high_quality_count == 0 {
+            2
+        } else {
+            0
+        };
 
         let birth_events = birth_system
             .detect_and_birth(
@@ -600,7 +663,10 @@ impl HOHPlanner {
         let mut governance = GovernanceEngine::new(self.adapter.is_simulation());
         let gov_blocked = governance
             .evaluate_proposals(
-                &refactoring_actions.iter().map(|a| a.title.clone()).collect::<Vec<_>>(),
+                &refactoring_actions
+                    .iter()
+                    .map(|a| a.title.clone())
+                    .collect::<Vec<_>>(),
             )
             .await
             .unwrap_or_default();
@@ -654,7 +720,11 @@ impl HOHPlanner {
         // Evolve strategies from current goals + recent evaluation signals
         let recent_evals_for_strategy: Vec<crate::hoh::state::EvaluationReport> = vec![]; // In real runs this would come from state
         let _strategy_updates = strategy_engine
-            .evolve_strategies(&goals, &recent_evals_for_strategy, /* current iter approx */ chrono::Utc::now().timestamp() as u64)
+            .evolve_strategies(
+                &goals,
+                &recent_evals_for_strategy,
+                /* current iter approx */ chrono::Utc::now().timestamp() as u64,
+            )
             .await
             .unwrap_or_default();
 
@@ -672,8 +742,11 @@ impl HOHPlanner {
         }
 
         // Capture active strategies for the plan
-        let active_strategies: Vec<crate::hoh::long_term_strategy::StrategicGoal> =
-            strategy_engine.get_active_strategies().into_iter().cloned().collect();
+        let active_strategies: Vec<crate::hoh::long_term_strategy::StrategicGoal> = strategy_engine
+            .get_active_strategies()
+            .into_iter()
+            .cloned()
+            .collect();
 
         // 361.11: Cross-Project Knowledge Transfer
         // Extract patterns that could be useful in other projects, and look for patterns from
@@ -685,10 +758,14 @@ impl HOHPlanner {
 
         // Build simple string lists for the extractor (we have rich objects elsewhere)
         let arch_titles: Vec<String> = arch_proposals.iter().map(|p| p.title.clone()).collect();
-        let self_ref_titles: Vec<String> = self_refinements.iter().map(|p| p.title.clone()).collect();
+        let self_ref_titles: Vec<String> =
+            self_refinements.iter().map(|p| p.title.clone()).collect();
 
         // Convert to strings for the extractor (it expects &[String] for these)
-        let refactor_titles: Vec<String> = refactoring_actions.iter().map(|a| a.title.clone()).collect();
+        let refactor_titles: Vec<String> = refactoring_actions
+            .iter()
+            .map(|a| a.title.clone())
+            .collect();
 
         let extracted_patterns = xproj.extract_transferable_patterns(
             &goals,
@@ -700,7 +777,8 @@ impl HOHPlanner {
 
         // In a real multi-project setup, `incoming_patterns` would be loaded from OKF bundles,
         // a shared knowledge store, or previous HOH runs on other codebases.
-        let incoming_patterns: Vec<crate::hoh::cross_project_knowledge::TransferablePattern> = vec![];
+        let incoming_patterns: Vec<crate::hoh::cross_project_knowledge::TransferablePattern> =
+            vec![];
 
         let applicable_transfers = xproj.find_applicable_transfers(&incoming_patterns, &goals);
 
@@ -711,7 +789,11 @@ impl HOHPlanner {
                 extracted_patterns.len()
             );
             for p in extracted_patterns.iter().take(2) {
-                tracing::info!("  → 361.11 pattern: {} (portability {:.2})", p.title, p.portability_score);
+                tracing::info!(
+                    "  → 361.11 pattern: {} (portability {:.2})",
+                    p.title,
+                    p.portability_score
+                );
             }
         }
 
@@ -724,7 +806,11 @@ impl HOHPlanner {
         }
 
         // Feed a couple of strong patterns into improvement suggestions (close the loop)
-        for p in extracted_patterns.iter().filter(|p| p.portability_score > 0.75).take(2) {
+        for p in extracted_patterns
+            .iter()
+            .filter(|p| p.portability_score > 0.75)
+            .take(2)
+        {
             improvement_suggestions.push(format!(
                 "361.11-EXPORT: {} (portability {:.2}) — {}",
                 p.title, p.portability_score, p.suggested_application
@@ -781,7 +867,8 @@ impl HOHPlanner {
                 );
                 improvement_suggestions.push(format!(
                     "361.0101: Multi-project orchestration across {} projects — {}",
-                    mp.involved_projects.len(), mp.overall_plan_summary
+                    mp.involved_projects.len(),
+                    mp.overall_plan_summary
                 ));
             }
         }
@@ -799,7 +886,10 @@ impl HOHPlanner {
                 let profile = choose_profile_for_action(action);
                 let extra = vec![action.title.to_lowercase()];
                 orchestrator.bootstrap_agent(
-                    &format!("ref-{}", action.id.replace(|c: char| !c.is_alphanumeric(), "")),
+                    &format!(
+                        "ref-{}",
+                        action.id.replace(|c: char| !c.is_alphanumeric(), "")
+                    ),
                     profile,
                     &extra,
                 );
@@ -819,19 +909,29 @@ impl HOHPlanner {
         // Run real orchestration (simulation-first + delegation + skill evolution) for high-value work
         let mut orchestration_results: Vec<OrchestrationResult> = vec![];
 
-        for action in refactoring_actions.iter().filter(|a| a.confidence >= 0.70).take(3) {
+        for action in refactoring_actions
+            .iter()
+            .filter(|a| a.confidence >= 0.70)
+            .take(3)
+        {
             if let Ok(res) = orchestrator.orchestrate_refactoring_action(action).await {
                 if res.success_estimate > 0.5 {
                     tracing::info!(
                         "HOH (Harness-of-Harness): orchestrated '{}' → {:?} success≈{:.2}",
-                        action.title, res.chosen_agents, res.success_estimate
+                        action.title,
+                        res.chosen_agents,
+                        res.success_estimate
                     );
                     orchestration_results.push(res);
                 }
             }
         }
 
-        for idea in creative_ideas.iter().filter(|i| i.overall_score >= 0.68).take(2) {
+        for idea in creative_ideas
+            .iter()
+            .filter(|i| i.overall_score >= 0.68)
+            .take(2)
+        {
             let req = MultiAgentRequest {
                 task_description: format!("Explore & prototype: {}", idea.title),
                 goals: goals.clone(),
@@ -841,48 +941,78 @@ impl HOHPlanner {
             };
             if let Ok(res) = orchestrator.orchestrate(req).await {
                 if res.success_estimate > 0.55 {
-                    tracing::info!("HOH (Harness-of-Harness): idea '{}' → success≈{:.2}", idea.title, res.success_estimate);
+                    tracing::info!(
+                        "HOH (Harness-of-Harness): idea '{}' → success≈{:.2}",
+                        idea.title,
+                        res.success_estimate
+                    );
                     orchestration_results.push(res);
                 }
             }
         }
 
         // 361.8 cheap what-if simulations (still run for predictions)
-        let mut multi_sim = MultiAgentSimulator::new(self.adapter.is_simulation(), SimulationConfig::default());
+        let mut multi_sim =
+            MultiAgentSimulator::new(self.adapter.is_simulation(), SimulationConfig::default());
 
         // Seed simulated agents from high-confidence refactoring actions + recent births
         for action in &refactoring_actions {
             if action.confidence >= 0.65 {
                 let profile = choose_profile_for_action(action);
-                let sim_id = format!("ref-{}", action.id.replace(|c: char| !c.is_alphanumeric(), "").chars().take(16).collect::<String>());
+                let sim_id = format!(
+                    "ref-{}",
+                    action
+                        .id
+                        .replace(|c: char| !c.is_alphanumeric(), "")
+                        .chars()
+                        .take(16)
+                        .collect::<String>()
+                );
                 multi_sim.register_simulated_agent(&sim_id, profile, &action.title);
             }
         }
 
         for ev in &birth_events {
             // crude mapping from birth role
-            let profile = if ev.role.to_lowercase().contains("arch") { crate::hoh::specialized_agents::AgentProfile::Architect }
-                else if ev.role.to_lowercase().contains("debug") { crate::hoh::specialized_agents::AgentProfile::Debugger }
-                else { crate::hoh::specialized_agents::AgentProfile::Researcher };
+            let profile = if ev.role.to_lowercase().contains("arch") {
+                crate::hoh::specialized_agents::AgentProfile::Architect
+            } else if ev.role.to_lowercase().contains("debug") {
+                crate::hoh::specialized_agents::AgentProfile::Debugger
+            } else {
+                crate::hoh::specialized_agents::AgentProfile::Researcher
+            };
             multi_sim.register_simulated_agent(&ev.agent_id, profile, &ev.reason);
         }
 
         // Also seed a couple from top creative ideas (potential future specialist roles)
-        for idea in creative_ideas.iter().filter(|i| i.overall_score >= 0.68).take(2) {
-            let profile = if idea.title.to_lowercase().contains("arch") || idea.title.to_lowercase().contains("design") {
+        for idea in creative_ideas
+            .iter()
+            .filter(|i| i.overall_score >= 0.68)
+            .take(2)
+        {
+            let profile = if idea.title.to_lowercase().contains("arch")
+                || idea.title.to_lowercase().contains("design")
+            {
                 crate::hoh::specialized_agents::AgentProfile::Architect
             } else {
                 crate::hoh::specialized_agents::AgentProfile::Researcher
             };
             let short = idea.title.chars().take(10).collect::<String>();
-            multi_sim.register_simulated_agent(&format!("idea-{}", short), profile, &idea.description);
+            multi_sim.register_simulated_agent(
+                &format!("idea-{}", short),
+                profile,
+                &idea.description,
+            );
         }
 
         // === 361.8 Simulations (what-if predictions) ===
-        let mut simulation_outcomes: Vec<crate::hoh::multi_agent_simulation::SimulationOutcome> = vec![];
+        let mut simulation_outcomes: Vec<crate::hoh::multi_agent_simulation::SimulationOutcome> =
+            vec![];
 
         // Run cheap delegation simulations for a few selected + materialized tasks
-        let sim_tasks: Vec<String> = selected.iter().take(3)
+        let sim_tasks: Vec<String> = selected
+            .iter()
+            .take(3)
             .map(|t| t.title.clone())
             .chain(refactoring_actions.iter().take(2).map(|a| a.title.clone()))
             .collect();
@@ -901,23 +1031,30 @@ impl HOHPlanner {
         // Run one collaboration / monte-carlo scenario when we have multiple agents
         if multi_sim.agents.len() >= 2 {
             let participants: Vec<String> = multi_sim.agents.keys().take(3).cloned().collect();
-            let collab_topic = if !goals.is_empty() { goals[0].clone() } else { "multi-agent collaboration scenario".to_string() };
+            let collab_topic = if !goals.is_empty() {
+                goals[0].clone()
+            } else {
+                "multi-agent collaboration scenario".to_string()
+            };
 
-            let out = multi_sim.run_monte_carlo_collaboration(
-                &collab_topic,
-                participants,
-                None, // we could pass a real evolution system later
-            ).await;
+            let out = multi_sim
+                .run_monte_carlo_collaboration(
+                    &collab_topic,
+                    participants,
+                    None, // we could pass a real evolution system later
+                )
+                .await;
             simulation_outcomes.push(out);
         }
 
         // Quick ecosystem pressure check (useful signal for 404 birth decisions next cycle)
-        let (ecosystem_pop, _eco_events) = multi_sim.simulate_ecosystem(
-            multi_sim.agents.len().max(2),
-            4,
-        );
+        let (ecosystem_pop, _eco_events) =
+            multi_sim.simulate_ecosystem(multi_sim.agents.len().max(2), 4);
         if ecosystem_pop > 4.5 {
-            tracing::info!("HOH (361.8): ecosystem simulation suggests high specialization pressure ({:.1} active)", ecosystem_pop);
+            tracing::info!(
+                "HOH (361.8): ecosystem simulation suggests high specialization pressure ({:.1} active)",
+                ecosystem_pop
+            );
         }
 
         if !simulation_outcomes.is_empty() {
@@ -929,7 +1066,11 @@ impl HOHPlanner {
         }
 
         // Feed top simulation outcomes into improvement suggestions (361.8 close-the-loop)
-        for out in simulation_outcomes.iter().filter(|o| o.predicted_success_rate > 0.75).take(2) {
+        for out in simulation_outcomes
+            .iter()
+            .filter(|o| o.predicted_success_rate > 0.75)
+            .take(2)
+        {
             improvement_suggestions.push(format!(
                 "361.8-SIM: {} (predicted success {:.2}, quality {:.2})",
                 out.scenario, out.predicted_success_rate, out.predicted_quality
@@ -966,15 +1107,23 @@ impl HOHPlanner {
             goals,
             selected_tasks: selected.iter().map(|t| t.id).collect(),
             experiments: vec!["tasklist_driven".to_string()],
-            architecture_proposals: arch_proposals.iter().map(|p| {
-                format!("{} [{:?}]", p.title, p.change_type)
-            }).collect(),
-            self_refinement_proposals: self_refinements.iter().map(|p| {
-                format!("{} (impact {:.2})", p.title, p.estimated_impact)
-            }).collect(),
-            refactoring_actions: refactoring_actions.iter().map(|a| {
-                format!("{} (conf {:.2}, effort {:.1})", a.title, a.confidence, a.estimated_effort)
-            }).collect(),
+            architecture_proposals: arch_proposals
+                .iter()
+                .map(|p| format!("{} [{:?}]", p.title, p.change_type))
+                .collect(),
+            self_refinement_proposals: self_refinements
+                .iter()
+                .map(|p| format!("{} (impact {:.2})", p.title, p.estimated_impact))
+                .collect(),
+            refactoring_actions: refactoring_actions
+                .iter()
+                .map(|a| {
+                    format!(
+                        "{} (conf {:.2}, effort {:.1})",
+                        a.title, a.confidence, a.estimated_effort
+                    )
+                })
+                .collect(),
             materialized_task_ids,
             generated_patch_stubs,
             specialized_agent_routes: specialized_routes,
@@ -992,9 +1141,9 @@ impl HOHPlanner {
             simulation_outcomes,   // 361.8: multi-agent what-if predictions
             orchestration_results, // 361.7 + 361.8: Harness-of-Harness inner orchestrator results (delegation + sim + skill evolution)
             long_term_strategies: active_strategies, // 361.9: long-horizon strategic goals
-            cross_project_patterns: extracted_patterns,   // 361.11
+            cross_project_patterns: extracted_patterns, // 361.11
             cross_project_transfers: applicable_transfers, // 361.11
-            multi_project_result,                        // 361.0101 / 370: Multi-Project Orchestrator
+            multi_project_result,  // 361.0101 / 370: Multi-Project Orchestrator
             registered_projects: multi_project_orch.projects.values().cloned().collect(),
             creative_task_mutations: creative_add_mutations.clone(),
             self_improvement_proposals: vec![],
@@ -1032,9 +1181,14 @@ impl HOHPlanner {
                         if selected.iter().any(|t| t.id == cid) {
                             continue;
                         }
-                        if let Some(task) = current_list.tasks.iter().find(|t| t.id == cid && t.status == "pending") {
+                        if let Some(task) = current_list
+                            .tasks
+                            .iter()
+                            .find(|t| t.id == cid && t.status == "pending")
+                        {
                             // Conservative: only boost if it looks immediately actionable (has test_strategy or high score signal)
-                            let looks_actionable = !task.test_strategy.trim().is_empty() || task.details.len() > 80;
+                            let looks_actionable =
+                                !task.test_strategy.trim().is_empty() || task.details.len() > 80;
                             if looks_actionable && selected.len() < 12 {
                                 selected.push(task.clone());
                                 boosted_this_cycle.push(cid);
@@ -1078,7 +1232,8 @@ impl HOHPlanner {
         test_pass_rate: Option<f32>,
         notes: &str,
     ) {
-        self.completion_tracker.record_completion(task, quality_score, test_pass_rate, notes);
+        self.completion_tracker
+            .record_completion(task, quality_score, test_pass_rate, notes);
     }
 
     /// Run one cycle of autonomous task list evolution (327.34).
@@ -1087,19 +1242,33 @@ impl HOHPlanner {
         &self,
         auto_apply: bool,
         recent_helix_score: Option<f32>,
-    ) -> Result<(Vec<crate::hoh::task_mutation::TaskMutation>, Vec<crate::hoh::task_mutation::MutationResult>), HOHError> {
+    ) -> Result<
+        (
+            Vec<crate::hoh::task_mutation::TaskMutation>,
+            Vec<crate::hoh::task_mutation::MutationResult>,
+        ),
+        HOHError,
+    > {
         // Create a fresh engine for this run (avoids ownership complexity)
         let engine = TaskEvolutionEngine::new(self.adapter.clone_for_evolution());
-        engine.run_evolution_cycle(auto_apply, recent_helix_score).await
+        engine
+            .run_evolution_cycle(auto_apply, recent_helix_score)
+            .await
     }
 
     /// Run architecture evolution proposals (361.1).
     /// Returns generated ArchitectureProposals.
     /// These can be turned into new tasks or patch experiments in later phases.
-    pub async fn run_architecture_evolution(&self) -> Result<Vec<crate::hoh::architecture_evolution::ArchitectureProposal>, HOHError> {
+    pub async fn run_architecture_evolution(
+        &self,
+    ) -> Result<Vec<crate::hoh::architecture_evolution::ArchitectureProposal>, HOHError> {
         let arch_adapter = self.adapter.clone_for_evolution();
         let project_root = self.adapter.base_dir();
-        let engine = ArchitectureEvolutionEngine::new_with_project_root(arch_adapter, self.adapter.is_simulation(), project_root);
+        let engine = ArchitectureEvolutionEngine::new_with_project_root(
+            arch_adapter,
+            self.adapter.is_simulation(),
+            project_root,
+        );
         let proposals = engine.propose_evolutions().await?;
 
         if !proposals.is_empty() {
@@ -1115,10 +1284,16 @@ impl HOHPlanner {
 
     /// 361.2: Self-Refinement Loop
     /// Proposes improvements to HOH's own internals (scoring, heuristics, meta-loops).
-    pub async fn run_self_refinement(&self) -> Result<Vec<crate::hoh::architecture_evolution::ArchitectureProposal>, HOHError> {
+    pub async fn run_self_refinement(
+        &self,
+    ) -> Result<Vec<crate::hoh::architecture_evolution::ArchitectureProposal>, HOHError> {
         let arch_adapter = self.adapter.clone_for_evolution();
         let project_root = self.adapter.base_dir();
-        let engine = ArchitectureEvolutionEngine::new_with_project_root(arch_adapter, self.adapter.is_simulation(), project_root);
+        let engine = ArchitectureEvolutionEngine::new_with_project_root(
+            arch_adapter,
+            self.adapter.is_simulation(),
+            project_root,
+        );
         let proposals = engine.propose_self_refinements().await?;
 
         if !proposals.is_empty() {
@@ -1128,7 +1303,11 @@ impl HOHPlanner {
                 proposals.len()
             );
             for p in &proposals {
-                tracing::info!("  → Self-refine: {} (impact {:.2})", p.title, p.estimated_impact);
+                tracing::info!(
+                    "  → Self-refine: {} (impact {:.2})",
+                    p.title,
+                    p.estimated_impact
+                );
             }
         }
 
@@ -1138,7 +1317,9 @@ impl HOHPlanner {
     /// 361.3: Autonomous Refactoring Engine
     /// Converts architecture proposals + self-refinements into concrete, executable RefactoringActions.
     /// This is the bridge from high-level intent to actionable changes.
-    pub async fn run_autonomous_refactoring(&self) -> Result<Vec<crate::hoh::autonomous_refactoring::RefactoringAction>, HOHError> {
+    pub async fn run_autonomous_refactoring(
+        &self,
+    ) -> Result<Vec<crate::hoh::autonomous_refactoring::RefactoringAction>, HOHError> {
         let arch_adapter = self.adapter.clone_for_evolution();
         let project_root = self.adapter.base_dir();
         // We still create the arch engine for proposal gathering inside generate_refactorings,
@@ -1148,7 +1329,11 @@ impl HOHPlanner {
             self.adapter.is_simulation(),
             project_root.clone(),
         );
-        let refactor_engine = AutonomousRefactoringEngine::new_with_project_root(arch_adapter, self.adapter.is_simulation(), project_root);
+        let refactor_engine = AutonomousRefactoringEngine::new_with_project_root(
+            arch_adapter,
+            self.adapter.is_simulation(),
+            project_root,
+        );
 
         // Gather all proposals (361.1 + 361.2)
         let mut all_proposals = self.run_architecture_evolution().await.unwrap_or_default();
@@ -1156,7 +1341,9 @@ impl HOHPlanner {
             all_proposals.extend(self_refs);
         }
 
-        let actions = refactor_engine.generate_refactorings(&all_proposals).await?;
+        let actions = refactor_engine
+            .generate_refactorings(&all_proposals)
+            .await?;
 
         if !actions.is_empty() {
             tracing::info!(
@@ -1166,7 +1353,12 @@ impl HOHPlanner {
             );
             for a in &actions {
                 if a.confidence >= 0.7 {
-                    tracing::info!("  → Refactor: {} (conf {:.2}, effort {:.1})", a.title, a.confidence, a.estimated_effort);
+                    tracing::info!(
+                        "  → Refactor: {} (conf {:.2}, effort {:.1})",
+                        a.title,
+                        a.confidence,
+                        a.estimated_effort
+                    );
                 }
             }
         }
@@ -1197,12 +1389,9 @@ impl HOHPlanner {
         max_tasks: usize,
         goal_keywords: Vec<String>,
     ) -> Result<Vec<crate::hoh::task_selection::SelectedTask>, HOHError> {
-        let mut config = TaskSelectionEngine::config_from_adapter(
-            &self.adapter,
-            max_tasks,
-            goal_keywords,
-        )
-        .await?;
+        let mut config =
+            TaskSelectionEngine::config_from_adapter(&self.adapter, max_tasks, goal_keywords)
+                .await?;
 
         if let Some(score) = self.recent_helix_score {
             config.helix_score = Some(score);
@@ -1258,14 +1447,18 @@ impl HOHPlanner {
 
                 for m in &mutations {
                     if rules.validate_mutation(m, &list.tasks).is_ok()
-                        && rules.apply_mutation(m, &mut list.tasks).is_ok() {
-                            applied += 1;
-                        }
+                        && rules.apply_mutation(m, &mut list.tasks).is_ok()
+                    {
+                        applied += 1;
+                    }
                 }
 
                 if applied > 0 {
                     let _ = adapter.save(&list).await;
-                    tracing::info!("HOHPlanner: materialized {} creative tasks into task_list.json", applied);
+                    tracing::info!(
+                        "HOHPlanner: materialized {} creative tasks into task_list.json",
+                        applied
+                    );
                 }
             }
         }
@@ -1279,36 +1472,41 @@ pub async fn create_plan(goals: Vec<String>) -> HOHPlan {
     // Fallback when no data_dir context is available
     let mut planner = HOHPlanner::new(std::env::current_dir().unwrap_or_default(), true);
     let goals_clone = goals.clone();
-    planner.create_plan(goals).await.unwrap_or_else(|_| HOHPlan {
-        goals: goals_clone,
-        selected_tasks: vec![327, 297, 361, 3612, 3613],
-        experiments: vec!["fallback".to_string()],
-        architecture_proposals: vec!["Architecture evolution engine active".to_string()],
-        self_refinement_proposals: vec!["Self-refinement of planner scoring (meta loop)".to_string()],
-        refactoring_actions: vec!["361.3 Autonomous Refactoring active".to_string()],
-        materialized_task_ids: vec![],
-        generated_patch_stubs: vec!["fallback: no real 361.3 actions".to_string()],
-        specialized_agent_routes: vec![],
-        improvement_suggestions: vec![],
-        creative_ideas: vec![],
-        architecture_designs: vec![],
-        agent_lifecycle_events: vec![],
-        agent_birth_events: vec![],
-        agent_evolution_events: vec![],
-        multi_domain_outputs: vec![],
-        governance_decisions: vec![],
-        ethics_checks: vec![],
-        meta_plans: vec![],
-        meta_evaluation: None,
-        simulation_outcomes: vec![],  // 361.8
-        orchestration_results: vec![], // 361.7 + 361.8
-        long_term_strategies: vec![],  // 361.9
-        cross_project_patterns: vec![],   // 361.11
-        cross_project_transfers: vec![],  // 361.11
-        multi_project_result: None,       // 361.0101 / 370
-        registered_projects: vec![],      // 361.0101
-        creative_task_mutations: vec![],
-        self_improvement_proposals: vec![],
-        created_at: 0,
-    })
+    planner
+        .create_plan(goals)
+        .await
+        .unwrap_or_else(|_| HOHPlan {
+            goals: goals_clone,
+            selected_tasks: vec![327, 297, 361, 3612, 3613],
+            experiments: vec!["fallback".to_string()],
+            architecture_proposals: vec!["Architecture evolution engine active".to_string()],
+            self_refinement_proposals: vec![
+                "Self-refinement of planner scoring (meta loop)".to_string(),
+            ],
+            refactoring_actions: vec!["361.3 Autonomous Refactoring active".to_string()],
+            materialized_task_ids: vec![],
+            generated_patch_stubs: vec!["fallback: no real 361.3 actions".to_string()],
+            specialized_agent_routes: vec![],
+            improvement_suggestions: vec![],
+            creative_ideas: vec![],
+            architecture_designs: vec![],
+            agent_lifecycle_events: vec![],
+            agent_birth_events: vec![],
+            agent_evolution_events: vec![],
+            multi_domain_outputs: vec![],
+            governance_decisions: vec![],
+            ethics_checks: vec![],
+            meta_plans: vec![],
+            meta_evaluation: None,
+            simulation_outcomes: vec![],     // 361.8
+            orchestration_results: vec![],   // 361.7 + 361.8
+            long_term_strategies: vec![],    // 361.9
+            cross_project_patterns: vec![],  // 361.11
+            cross_project_transfers: vec![], // 361.11
+            multi_project_result: None,      // 361.0101 / 370
+            registered_projects: vec![],     // 361.0101
+            creative_task_mutations: vec![],
+            self_improvement_proposals: vec![],
+            created_at: 0,
+        })
 }

@@ -6,7 +6,7 @@
 //!
 //! Part of the 361 Advanced Autonomy batch.
 
-use crate::hoh::architecture_evolution::{ArchitectureProposal, ArchitectureChangeType, RiskLevel};
+use crate::hoh::architecture_evolution::{ArchitectureChangeType, ArchitectureProposal, RiskLevel};
 use crate::hoh::state::HOHError;
 use crate::hoh::tasklist_adapter::TaskListAdapter;
 use serde::{Deserialize, Serialize};
@@ -64,7 +64,11 @@ impl AutonomousRefactoringEngine {
 
     /// Preferred constructor: pass the real project root so all 361.3 artifacts
     /// land safely in .grok/hoh/scratch/.
-    pub fn new_with_project_root(adapter: TaskListAdapter, simulation_mode: bool, project_root: std::path::PathBuf) -> Self {
+    pub fn new_with_project_root(
+        adapter: TaskListAdapter,
+        simulation_mode: bool,
+        project_root: std::path::PathBuf,
+    ) -> Self {
         Self {
             adapter,
             simulation_mode,
@@ -106,7 +110,10 @@ impl AutonomousRefactoringEngine {
     }
 
     /// Convert a single ArchitectureProposal into one or more RefactoringActions.
-    fn derive_actions_from_proposal(&self, proposal: &ArchitectureProposal) -> Vec<RefactoringAction> {
+    fn derive_actions_from_proposal(
+        &self,
+        proposal: &ArchitectureProposal,
+    ) -> Vec<RefactoringAction> {
         let mut actions = Vec::new();
 
         match proposal.change_type {
@@ -152,7 +159,9 @@ impl AutonomousRefactoringEngine {
                 });
 
                 // Also suggest adding a meta-hook
-                if proposal.title.to_lowercase().contains("meta") || proposal.title.to_lowercase().contains("feedback") {
+                if proposal.title.to_lowercase().contains("meta")
+                    || proposal.title.to_lowercase().contains("feedback")
+                {
                     actions.push(RefactoringAction {
                         id: format!("ref-{}", uuid::Uuid::new_v4()),
                         source_proposal_id: proposal.id.clone(),
@@ -199,7 +208,9 @@ impl AutonomousRefactoringEngine {
                     title: proposal.title.clone(),
                     description: proposal.description.clone(),
                     target_files: proposal.target_modules.clone(),
-                    suggested_changes: vec!["Review proposal and implement via inner harness + tests".to_string()],
+                    suggested_changes: vec![
+                        "Review proposal and implement via inner harness + tests".to_string(),
+                    ],
                     new_tasks: proposal.new_tasks.clone(),
                     estimated_effort: 3.0,
                     confidence: proposal.estimated_impact * 0.7,
@@ -219,7 +230,9 @@ impl AutonomousRefactoringEngine {
         let mut actions = Vec::new();
 
         // Signal: many high-detail pending tasks → suggest splitting
-        let large_pending = list.tasks.iter()
+        let large_pending = list
+            .tasks
+            .iter()
             .filter(|t| t.status == "pending" && t.details.len() > 1200)
             .count();
 
@@ -245,7 +258,9 @@ impl AutonomousRefactoringEngine {
         }
 
         // Signal: HOH core files mentioned a lot → suggest better modularization
-        let hoh_mentions = list.tasks.iter()
+        let hoh_mentions = list
+            .tasks
+            .iter()
             .filter(|t| {
                 let text = format!("{} {}", t.title, t.details).to_lowercase();
                 text.contains("planner") || text.contains("evolution") || text.contains("hoh")
@@ -275,7 +290,10 @@ impl AutonomousRefactoringEngine {
 
     /// Materialize refactoring actions into new high-priority tasks.
     /// This is how 361.3 feeds back into the task list (E from previous recommendations).
-    pub fn actions_to_task_suggestions(&self, actions: &[RefactoringAction]) -> Vec<(u64, String, String, String)> {
+    pub fn actions_to_task_suggestions(
+        &self,
+        actions: &[RefactoringAction],
+    ) -> Vec<(u64, String, String, String)> {
         actions
             .iter()
             .filter(|a| a.confidence >= 0.6)
@@ -298,7 +316,10 @@ impl AutonomousRefactoringEngine {
 
     /// Very lightweight "apply" — in simulation we just log.
     /// Real application will go through patch_capture + inner harness.
-    pub async fn apply_refactoring_action(&self, action: &RefactoringAction) -> Result<(), HOHError> {
+    pub async fn apply_refactoring_action(
+        &self,
+        action: &RefactoringAction,
+    ) -> Result<(), HOHError> {
         if self.simulation_mode {
             tracing::info!(
                 "361.3 [SIM]: Would apply refactoring '{}' on {:?}",
@@ -309,7 +330,10 @@ impl AutonomousRefactoringEngine {
         }
 
         // Future: generate actual diff, call inner agent, validate, etc.
-        tracing::info!("361.3: Refactoring action accepted for execution: {}", action.title);
+        tracing::info!(
+            "361.3: Refactoring action accepted for execution: {}",
+            action.title
+        );
         Ok(())
     }
 
@@ -372,13 +396,26 @@ impl AutonomousRefactoringEngine {
     ) -> crate::hoh::state::PatchSet {
         let scratch = crate::hoh::persistence::scratch_dir(&self.project_root);
         let target_files = if action.target_files.is_empty() {
-            vec![scratch.join(format!("refactor_{}.rs", action.id.split('-').next_back().unwrap_or("refactor"))).to_string_lossy().to_string()]
+            vec![
+                scratch
+                    .join(format!(
+                        "refactor_{}.rs",
+                        action.id.split('-').next_back().unwrap_or("refactor")
+                    ))
+                    .to_string_lossy()
+                    .to_string(),
+            ]
         } else {
             // Force everything diagnostic into scratch for safety
-            action.target_files.iter().map(|f| {
-                let safe_name = f.replace(|c: char| !c.is_alphanumeric() && c != '_' && c != '.', "_");
-                scratch.join(safe_name).to_string_lossy().to_string()
-            }).collect()
+            action
+                .target_files
+                .iter()
+                .map(|f| {
+                    let safe_name =
+                        f.replace(|c: char| !c.is_alphanumeric() && c != '_' && c != '.', "_");
+                    scratch.join(safe_name).to_string_lossy().to_string()
+                })
+                .collect()
         };
 
         // Build actual intended file content (not just a summary)
@@ -401,7 +438,11 @@ impl AutonomousRefactoringEngine {
             "autonomous_refactoring_3613",
         );
 
-        patch.id = format!("refactor-{}-{}", action.id.split('-').next_back().unwrap_or("x"), action.action_type.clone() as u8);
+        patch.id = format!(
+            "refactor-{}-{}",
+            action.id.split('-').next_back().unwrap_or("x"),
+            action.action_type.clone() as u8
+        );
         patch
     }
 
@@ -415,10 +456,19 @@ impl AutonomousRefactoringEngine {
 
         content.push_str("//! HOH 361.3 Auto-generated from refactoring action\n");
         content.push_str(&format!("//! Title: {}\n", action.title));
-        content.push_str(&format!("//! Confidence: {:.2}  Effort: {:.1}\n", action.confidence, action.estimated_effort));
-        content.push_str(&format!("//! Source proposal: {}\n\n", action.source_proposal_id));
+        content.push_str(&format!(
+            "//! Confidence: {:.2}  Effort: {:.1}\n",
+            action.confidence, action.estimated_effort
+        ));
+        content.push_str(&format!(
+            "//! Source proposal: {}\n\n",
+            action.source_proposal_id
+        ));
 
-        content.push_str(&format!("//! Description:\n//! {}\n\n", action.description.replace('\n', "\n//! ")));
+        content.push_str(&format!(
+            "//! Description:\n//! {}\n\n",
+            action.description.replace('\n', "\n//! ")
+        ));
 
         content.push_str("//! Suggested changes:\n");
         for change in &action.suggested_changes {
@@ -457,30 +507,41 @@ impl AutonomousRefactoringEngine {
                 content.push_str("        assert!(t.describe().contains(\"361.3\"));\n");
                 content.push_str("    }\n}\n");
             }
-            RefactoringActionType::RefactorScoringHeuristic | RefactoringActionType::AddMetaHook => {
+            RefactoringActionType::RefactorScoringHeuristic
+            | RefactoringActionType::AddMetaHook => {
                 // Real tiny meta/scoring improvement
                 content.push_str("//! Tiny safe meta/scoring helper (361.3)\n");
                 content.push_str("/// Applies a small, safe positive adjustment derived from recent refactoring actions.\n");
-                content.push_str("pub fn apply_meta_improvement(score: f32, context: &str) -> f32 {\n");
+                content.push_str(
+                    "pub fn apply_meta_improvement(score: f32, context: &str) -> f32 {\n",
+                );
                 content.push_str(&format!("    // 361.3 action: {}\n", action.title));
                 content.push_str("    let boost = if context.contains(\"refactor\") || context.contains(\"meta\") { 0.03 } else { 0.01 };\n");
-                content.push_str("    (score * 1.02 + boost).min(0.99)  // safe, capped improvement\n}\n\n");
+                content.push_str(
+                    "    (score * 1.02 + boost).min(0.99)  // safe, capped improvement\n}\n\n",
+                );
                 content.push_str("/// Records that a 361.3 action contributed to scoring.\n");
-                content.push_str("pub fn record_3613_contribution(action_title: &str) -> String {\n");
+                content
+                    .push_str("pub fn record_3613_contribution(action_title: &str) -> String {\n");
                 content.push_str("    format!(\"361.3 contribution: {}\", action_title)\n");
                 content.push_str("}\n");
             }
             _ => {
                 // General case + explicit task metadata / comment update patch
-                content.push_str("//! Tiny safe structural improvement + task metadata (361.3)\n\n");
-                content.push_str("/// General improvement placeholder from autonomous refactoring.\n");
+                content
+                    .push_str("//! Tiny safe structural improvement + task metadata (361.3)\n\n");
+                content
+                    .push_str("/// General improvement placeholder from autonomous refactoring.\n");
                 content.push_str("pub fn apply_tiny_safe_change() -> &'static str {\n");
                 content.push_str("    \"361.3 tiny safe patch applied\"\n");
                 content.push_str("}\n\n");
                 // Real task metadata / comment sidecar
                 content.push_str("//! === Task Metadata Update (safe sidecar) ===\n");
                 content.push_str(&format!("// 361.3 Refactoring Action: {}\n", action.title));
-                content.push_str(&format!("// Confidence: {:.2} | Effort: {:.1}\n", action.confidence, action.estimated_effort));
+                content.push_str(&format!(
+                    "// Confidence: {:.2} | Effort: {:.1}\n",
+                    action.confidence, action.estimated_effort
+                ));
                 content.push_str(&format!("// Targets: {:?}\n", action.target_files));
                 content.push_str("// Status: materialized as tiny safe patch\n");
                 content.push_str("// This file serves as an auditable record of the autonomous refactoring decision.\n");
@@ -498,12 +559,18 @@ impl AutonomousRefactoringEngine {
     /// Produce extra tiny safe real patches for task metadata / comments.
     /// These are deliberately minimal and safe (e.g. comment-only updates or tiny helpers).
     /// All such diagnostic artifacts now live under .grok/hoh/scratch/ (HOH hygiene).
-    pub fn produce_tiny_safe_metadata_patches(&self, actions: &[RefactoringAction]) -> Vec<crate::hoh::state::PatchSet> {
+    pub fn produce_tiny_safe_metadata_patches(
+        &self,
+        actions: &[RefactoringAction],
+    ) -> Vec<crate::hoh::state::PatchSet> {
         let mut patches = vec![];
         let scratch = crate::hoh::persistence::scratch_dir(&self.project_root);
 
         for action in actions.iter().filter(|a| a.confidence >= 0.65) {
-            let meta_file = scratch.join("3613_task_metadata.rs").to_string_lossy().to_string();
+            let meta_file = scratch
+                .join("3613_task_metadata.rs")
+                .to_string_lossy()
+                .to_string();
 
             // Tiny safe task metadata patch (real content) — now in scratch
             let meta_content = format!(
@@ -513,7 +580,9 @@ impl AutonomousRefactoringEngine {
                  // This is a safe, auditable side-effect patch written to .grok/hoh/scratch/.\n\
                  // It records that this refactoring action was turned into work.\n\
                  pub const LAST_3613_ACTION: &str = \"{}\";\n",
-                action.title, action.confidence, action.title.replace('"', "'")
+                action.title,
+                action.confidence,
+                action.title.replace('"', "'")
             );
 
             let mut p = crate::hoh::patch_capture::capture_patch_with_content(
@@ -522,7 +591,10 @@ impl AutonomousRefactoringEngine {
                 Some(meta_content),
                 "3613_tiny_safe_metadata",
             );
-            p.id = format!("tiny-meta-{}", action.id.split('-').next_back().unwrap_or("x"));
+            p.id = format!(
+                "tiny-meta-{}",
+                action.id.split('-').next_back().unwrap_or("x")
+            );
             patches.push(p);
         }
 
@@ -541,7 +613,9 @@ impl AutonomousRefactoringEngine {
         }
 
         // Reuse the evolution engine's safe apply path
-        let engine = crate::hoh::evolution_engine::TaskEvolutionEngine::new(self.adapter.clone_for_evolution());
+        let engine = crate::hoh::evolution_engine::TaskEvolutionEngine::new(
+            self.adapter.clone_for_evolution(),
+        );
         engine.apply_mutations(&mutations, false).await
     }
 }
@@ -573,6 +647,10 @@ mod tests {
 
         let actions = engine.generate_refactorings(&[proposal]).await.unwrap();
         assert!(!actions.is_empty());
-        assert!(actions.iter().any(|a| matches!(a.action_type, RefactoringActionType::ExtractModule)));
+        assert!(
+            actions
+                .iter()
+                .any(|a| matches!(a.action_type, RefactoringActionType::ExtractModule))
+        );
     }
 }

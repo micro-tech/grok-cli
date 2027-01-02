@@ -67,7 +67,9 @@ pub fn choose_recovery_strategy(kind: &FailureKind, attempt: u32) -> RecoveryStr
     match kind {
         FailureKind::PlanningFailed => {
             if attempt < 2 {
-                RecoveryStrategy::Retry { attempts_left: 2 - attempt }
+                RecoveryStrategy::Retry {
+                    attempts_left: 2 - attempt,
+                }
             } else {
                 RecoveryStrategy::Skip
             }
@@ -76,14 +78,16 @@ pub fn choose_recovery_strategy(kind: &FailureKind, attempt: u32) -> RecoveryStr
             if attempt == 0 {
                 RecoveryStrategy::RollbackAndRetry
             } else {
-                RecoveryStrategy::Escalate("Execution crashed twice — human review needed".to_string())
+                RecoveryStrategy::Escalate(
+                    "Execution crashed twice — human review needed".to_string(),
+                )
             }
         }
         FailureKind::TestsAllFailed => RecoveryStrategy::PartialContinue,
         FailureKind::EvaluationUnavailable => RecoveryStrategy::Skip,
-        FailureKind::BudgetExhausted => {
-            RecoveryStrategy::Escalate("Budget limit reached — increase budget or reduce scope".to_string())
-        }
+        FailureKind::BudgetExhausted => RecoveryStrategy::Escalate(
+            "Budget limit reached — increase budget or reduce scope".to_string(),
+        ),
         FailureKind::UnknownError(_) => {
             if attempt == 0 {
                 RecoveryStrategy::Retry { attempts_left: 1 }
@@ -142,13 +146,18 @@ pub async fn recover_from_failure(
 
     // Always save partial summary
     let existing = state.summary.clone().unwrap_or_default();
-    state.summary = Some(format!("{}\n[Recovery] {}", existing, message).trim().to_string());
+    state.summary = Some(
+        format!("{}\n[Recovery] {}", existing, message)
+            .trim()
+            .to_string(),
+    );
 
     tracing::warn!(
         iteration = state.iteration_id,
         attempt,
         ?kind,
-        "[HOH Recovery] {}", message
+        "[HOH Recovery] {}",
+        message
     );
 
     RecoveryAction {
@@ -170,10 +179,22 @@ mod tests {
 
     #[test]
     fn test_classify_failure_maps_correctly() {
-        assert_eq!(classify_failure("planning error: no tasks"), FailureKind::PlanningFailed);
-        assert_eq!(classify_failure("budget quota exceeded"), FailureKind::BudgetExhausted);
-        assert!(matches!(classify_failure("test panicked"), FailureKind::TestsAllFailed));
-        assert!(matches!(classify_failure("something weird"), FailureKind::UnknownError(_)));
+        assert_eq!(
+            classify_failure("planning error: no tasks"),
+            FailureKind::PlanningFailed
+        );
+        assert_eq!(
+            classify_failure("budget quota exceeded"),
+            FailureKind::BudgetExhausted
+        );
+        assert!(matches!(
+            classify_failure("test panicked"),
+            FailureKind::TestsAllFailed
+        ));
+        assert!(matches!(
+            classify_failure("something weird"),
+            FailureKind::UnknownError(_)
+        ));
     }
 
     #[test]

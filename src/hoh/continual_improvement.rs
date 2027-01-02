@@ -1,6 +1,6 @@
 //! Continual Improvement Engine (Task 297.8 + 361.2 / 361.5 self-refinement + meta loop)
 
-use crate::hoh::state::{IterationState, HOHPlan};
+use crate::hoh::state::{HOHPlan, IterationState};
 
 /// 361.5: Rich meta-level continual improvement.
 /// Now consumes the full 361.x closed-loop data (A/B/C/D/E) and produces
@@ -25,7 +25,11 @@ pub async fn generate_improvements(state: &IterationState) -> Vec<String> {
         }
 
         // === B: Scoring feedback loop ===
-        if plan.refactoring_actions.iter().any(|a| a.contains("score") || a.contains("heuristic") || a.contains("361")) {
+        if plan
+            .refactoring_actions
+            .iter()
+            .any(|a| a.contains("score") || a.contains("heuristic") || a.contains("361"))
+        {
             improvements.push("361.5/B: The B feedback path (refactor keywords → planner scoring) is active. Add decay or weighting for older signals.".to_string());
         }
 
@@ -55,8 +59,15 @@ pub async fn generate_improvements(state: &IterationState) -> Vec<String> {
         }
 
         // High-value architecture proposals
-        let high_impact_count = plan.architecture_proposals.iter()
-            .filter(|p| p.contains("0.75") || p.contains("0.8") || p.contains("0.82") || p.contains("high-impact"))
+        let high_impact_count = plan
+            .architecture_proposals
+            .iter()
+            .filter(|p| {
+                p.contains("0.75")
+                    || p.contains("0.8")
+                    || p.contains("0.82")
+                    || p.contains("high-impact")
+            })
             .count();
 
         if high_impact_count > 0 {
@@ -67,7 +78,11 @@ pub async fn generate_improvements(state: &IterationState) -> Vec<String> {
         }
 
         // Experiments that ran
-        if plan.experiments.iter().any(|e| e.contains("autonomous_refactoring") || e.contains("self_refinement")) {
+        if plan
+            .experiments
+            .iter()
+            .any(|e| e.contains("autonomous_refactoring") || e.contains("self_refinement"))
+        {
             improvements.push("361.5: The autonomous_refactoring + self_refinement experiments are producing data — wire their outcomes back into the next planning goals.".to_string());
         }
     }
@@ -81,7 +96,10 @@ pub async fn generate_improvements(state: &IterationState) -> Vec<String> {
             if meta >= 0.70 {
                 improvements.push("Increase autonomy_level or planner batch size — recent meta-improvement score is strong".to_string());
             } else if meta < 0.6 {
-                improvements.push("Slow down autonomous refactoring confidence threshold; meta score is low".to_string());
+                improvements.push(
+                    "Slow down autonomous refactoring confidence threshold; meta score is low"
+                        .to_string(),
+                );
             }
         }
 
@@ -99,7 +117,11 @@ pub async fn generate_improvements(state: &IterationState) -> Vec<String> {
                 last_eval.patch_count,
                 last_eval.files_changed_count,
                 last_eval.avg_diff_length,
-                if last_eval.avg_diff_length < 300.0 { "Good focus — prefer this pattern." } else { "Consider breaking large patches." }
+                if last_eval.avg_diff_length < 300.0 {
+                    "Good focus — prefer this pattern."
+                } else {
+                    "Consider breaking large patches."
+                }
             ));
         }
 
@@ -115,11 +137,18 @@ pub async fn generate_improvements(state: &IterationState) -> Vec<String> {
                     for line in output.lines().take(30) {
                         let l = line.to_lowercase();
                         if l.contains("error") || l.contains("failed") || l.contains("assertion") {
-                            if let Some(hint) = line.split_whitespace().take(6).collect::<Vec<_>>().get(0..3) {
+                            if let Some(hint) = line
+                                .split_whitespace()
+                                .take(6)
+                                .collect::<Vec<_>>()
+                                .get(0..3)
+                            {
                                 hints.push(hint.join(" "));
                             }
                         }
-                        if hints.len() >= 3 { break; }
+                        if hints.len() >= 3 {
+                            break;
+                        }
                     }
                     if !hints.is_empty() {
                         improvements.push(format!(
@@ -129,7 +158,10 @@ pub async fn generate_improvements(state: &IterationState) -> Vec<String> {
                     }
 
                     // If the output mentions specific crates or modules, suggest targeted test_strategy work
-                    if lower.contains("src/hoh") || lower.contains("planner") || lower.contains("refactor") {
+                    if lower.contains("src/hoh")
+                        || lower.contains("planner")
+                        || lower.contains("refactor")
+                    {
                         improvements.push("361.5: Failures touched HOH core (planner/refactoring). Strongly boost tasks that add test_strategy to high-priority HOH modules.".to_string());
                     }
                 }
@@ -140,25 +172,38 @@ pub async fn generate_improvements(state: &IterationState) -> Vec<String> {
 
         // Also surface the test_summary when we have rich data
         if !last_eval.test_summary.is_empty() && last_eval.test_summary.len() > 20 {
-            improvements.push(format!("361.5: Test summary from last run: {}", last_eval.test_summary.chars().take(180).collect::<String>()));
+            improvements.push(format!(
+                "361.5: Test summary from last run: {}",
+                last_eval.test_summary.chars().take(180).collect::<String>()
+            ));
         }
     }
 
     // === Cross-cutting meta suggestions ===
     if state.patches.len() > 5 {
-        improvements.push("Add a lightweight patch quality / diff-size metric to EvaluationReport".to_string());
+        improvements.push(
+            "Add a lightweight patch quality / diff-size metric to EvaluationReport".to_string(),
+        );
     }
 
     // === 401: Creative ideas feedback ===
     if let Some(plan) = &state.plan {
         if !plan.creative_ideas.is_empty() {
-            let high_novelty = plan.creative_ideas.iter().filter(|i| i.novelty_score > 0.7).count();
+            let high_novelty = plan
+                .creative_ideas
+                .iter()
+                .filter(|i| i.novelty_score > 0.7)
+                .count();
             improvements.push(format!(
                 "401: {} creative ideas generated this cycle ({} high-novelty). Consider promoting top ideas into tasks or experiments.",
                 plan.creative_ideas.len(), high_novelty
             ));
             // Surface the best one as a direct meta-suggestion
-            if let Some(best) = plan.creative_ideas.iter().max_by(|a, b| a.overall_score.partial_cmp(&b.overall_score).unwrap()) {
+            if let Some(best) = plan
+                .creative_ideas
+                .iter()
+                .max_by(|a, b| a.overall_score.partial_cmp(&b.overall_score).unwrap())
+            {
                 if best.overall_score > 0.68 {
                     improvements.push(format!(
                         "401: Top creative idea candidate — \"{}\". Score {:.2}. Consider turning into a 40x task.",
@@ -182,14 +227,20 @@ pub fn improvements_to_planning_hints(plan: &HOHPlan, recent_meta: Option<f32>) 
     let mut hints = Vec::new();
 
     if !plan.materialized_task_ids.is_empty() {
-        hints.push("Prioritize newly materialized 361.3 tasks in the next selection round".to_string());
+        hints.push(
+            "Prioritize newly materialized 361.3 tasks in the next selection round".to_string(),
+        );
     }
     if !plan.specialized_agent_routes.is_empty() {
-        hints.push("Collect success/failure signals from specialized sub-agents (361.4) for scoring".to_string());
+        hints.push(
+            "Collect success/failure signals from specialized sub-agents (361.4) for scoring"
+                .to_string(),
+        );
     }
     if let Some(m) = recent_meta {
         if m > 0.8 {
-            hints.push("Raise confidence threshold slightly for autonomous refactoring".to_string());
+            hints
+                .push("Raise confidence threshold slightly for autonomous refactoring".to_string());
         }
     }
     hints
@@ -197,7 +248,7 @@ pub fn improvements_to_planning_hints(plan: &HOHPlan, recent_meta: Option<f32>) 
 
 /// Legacy helper kept for compatibility (361.2 style)
 pub fn proposals_to_task_suggestions(
-    proposals: &[crate::hoh::architecture_evolution::ArchitectureProposal]
+    proposals: &[crate::hoh::architecture_evolution::ArchitectureProposal],
 ) -> Vec<(u64, String, String)> {
     proposals
         .iter()

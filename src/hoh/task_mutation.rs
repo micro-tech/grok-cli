@@ -15,35 +15,20 @@ pub const MUTATION_RULE_VERSION: u32 = 1;
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum TaskMutation {
     /// Change priority
-    SetPriority {
-        task_id: u64,
-        new_priority: String,
-    },
+    SetPriority { task_id: u64, new_priority: String },
     /// Change status (with strict rules)
-    SetStatus {
-        task_id: u64,
-        new_status: String,
-    },
+    SetStatus { task_id: u64, new_status: String },
     /// Update title
-    SetTitle {
-        task_id: u64,
-        new_title: String,
-    },
+    SetTitle { task_id: u64, new_title: String },
     /// Add or replace description
     SetDescription {
         task_id: u64,
         new_description: String,
     },
     /// Add a new dependency (must not create cycle)
-    AddDependency {
-        task_id: u64,
-        depends_on: u64,
-    },
+    AddDependency { task_id: u64, depends_on: u64 },
     /// Remove a dependency
-    RemoveDependency {
-        task_id: u64,
-        depends_on: u64,
-    },
+    RemoveDependency { task_id: u64, depends_on: u64 },
     /// Split a task into multiple subtasks
     SplitTask {
         task_id: u64,
@@ -56,19 +41,11 @@ pub enum TaskMutation {
         new_title: String,
     },
     /// Add a test strategy
-    SetTestStrategy {
-        task_id: u64,
-        strategy: String,
-    },
+    SetTestStrategy { task_id: u64, strategy: String },
     /// Add or replace the full details field (used heavily by 327.11 Auto-Refinement)
-    SetDetails {
-        task_id: u64,
-        new_details: String,
-    },
+    SetDetails { task_id: u64, new_details: String },
     /// Add a brand new top-level task (361.3 materialization)
-    AddTask {
-        new_task: Task,
-    },
+    AddTask { new_task: Task },
 }
 
 /// Result of applying a mutation.
@@ -108,7 +85,14 @@ impl TaskMutationRules {
             }
 
             TaskMutation::SetStatus { new_status, .. } => {
-                let allowed = ["pending", "in_progress", "done", "cancelled", "deferred", "blocked"];
+                let allowed = [
+                    "pending",
+                    "in_progress",
+                    "done",
+                    "cancelled",
+                    "deferred",
+                    "blocked",
+                ];
                 if !allowed.contains(&new_status.as_str()) {
                     return Err(format!("Invalid status: {}", new_status));
                 }
@@ -125,7 +109,10 @@ impl TaskMutationRules {
                 Ok(())
             }
 
-            TaskMutation::AddDependency { task_id, depends_on } => {
+            TaskMutation::AddDependency {
+                task_id,
+                depends_on,
+            } => {
                 if task_id == depends_on {
                     return Err("A task cannot depend on itself".to_string());
                 }
@@ -140,7 +127,10 @@ impl TaskMutationRules {
                 Ok(())
             }
 
-            TaskMutation::SplitTask { task_id, new_subtasks } => {
+            TaskMutation::SplitTask {
+                task_id,
+                new_subtasks,
+            } => {
                 if new_subtasks.is_empty() {
                     return Err("Split must produce at least one subtask".to_string());
                 }
@@ -169,7 +159,11 @@ impl TaskMutationRules {
                 Ok(())
             }
 
-            TaskMutation::MergeTasks { source_ids, target_id, .. } => {
+            TaskMutation::MergeTasks {
+                source_ids,
+                target_id,
+                ..
+            } => {
                 if source_ids.is_empty() {
                     return Err("Must specify at least one source task to merge".to_string());
                 }
@@ -196,7 +190,12 @@ impl TaskMutationRules {
     /// Check if adding `depends_on` to `task_id` would create a cycle.
     fn would_create_cycle(&self, task_id: u64, depends_on: u64, all_tasks: &[Task]) -> bool {
         // Simple DFS from depends_on looking for task_id
-        fn visits(tasks: &[Task], current: u64, target: u64, seen: &mut std::collections::HashSet<u64>) -> bool {
+        fn visits(
+            tasks: &[Task],
+            current: u64,
+            target: u64,
+            seen: &mut std::collections::HashSet<u64>,
+        ) -> bool {
             if current == target {
                 return true;
             }
@@ -228,7 +227,10 @@ impl TaskMutationRules {
         self.validate_mutation(mutation, tasks)?;
 
         match mutation {
-            TaskMutation::SetPriority { task_id, new_priority } => {
+            TaskMutation::SetPriority {
+                task_id,
+                new_priority,
+            } => {
                 if let Some(task) = find_task_mut(*task_id, tasks) {
                     task.priority = new_priority.clone();
                     Ok(MutationResult {
@@ -241,7 +243,10 @@ impl TaskMutationRules {
                 }
             }
 
-            TaskMutation::SetStatus { task_id, new_status } => {
+            TaskMutation::SetStatus {
+                task_id,
+                new_status,
+            } => {
                 if let Some(task) = find_task_mut(*task_id, tasks) {
                     task.status = new_status.clone();
                     Ok(MutationResult {
@@ -267,7 +272,10 @@ impl TaskMutationRules {
                 }
             }
 
-            TaskMutation::AddDependency { task_id, depends_on } => {
+            TaskMutation::AddDependency {
+                task_id,
+                depends_on,
+            } => {
                 if let Some(task) = find_task_mut(*task_id, tasks) {
                     if !task.dependencies.contains(depends_on) {
                         task.dependencies.push(*depends_on);
@@ -282,7 +290,10 @@ impl TaskMutationRules {
                 }
             }
 
-            TaskMutation::SplitTask { task_id, new_subtasks } => {
+            TaskMutation::SplitTask {
+                task_id,
+                new_subtasks,
+            } => {
                 if let Some(task) = find_task_mut(*task_id, tasks) {
                     // Append new subtasks
                     for sub in new_subtasks {
@@ -298,7 +309,10 @@ impl TaskMutationRules {
                 }
             }
 
-            TaskMutation::SetDescription { task_id, new_description } => {
+            TaskMutation::SetDescription {
+                task_id,
+                new_description,
+            } => {
                 if let Some(task) = find_task_mut(*task_id, tasks) {
                     task.description = new_description.clone();
                     Ok(MutationResult {
@@ -311,7 +325,10 @@ impl TaskMutationRules {
                 }
             }
 
-            TaskMutation::SetDetails { task_id, new_details } => {
+            TaskMutation::SetDetails {
+                task_id,
+                new_details,
+            } => {
                 if let Some(task) = find_task_mut(*task_id, tasks) {
                     task.details = new_details.clone();
                     Ok(MutationResult {
@@ -408,8 +425,16 @@ mod tests {
     fn test_cycle_prevention() {
         let rules = TaskMutationRules::new();
         let tasks = vec![
-            Task { id: 1, dependencies: vec![2], ..Default::default() },
-            Task { id: 2, dependencies: vec![], ..Default::default() },
+            Task {
+                id: 1,
+                dependencies: vec![2],
+                ..Default::default()
+            },
+            Task {
+                id: 2,
+                dependencies: vec![],
+                ..Default::default()
+            },
         ];
 
         let bad = TaskMutation::AddDependency {

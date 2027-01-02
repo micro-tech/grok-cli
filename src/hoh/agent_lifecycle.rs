@@ -19,15 +19,18 @@ use std::time::{SystemTime, UNIX_EPOCH};
 pub type AgentId = String;
 
 /// Current lifecycle status of an agent.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[derive(Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
 pub enum AgentLifecycleStatus {
     #[default]
     Active,
-    Hibernating { since: u64 },
-    Retired { reason: String, at: u64 },
+    Hibernating {
+        since: u64,
+    },
+    Retired {
+        reason: String,
+        at: u64,
+    },
 }
-
 
 /// Performance and contribution metrics for an individual agent.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -74,7 +77,8 @@ impl AgentMetrics {
             self.avg_quality = 0.7 * self.avg_quality + 0.3 * q;
 
             // Success rate with smoothing
-            let prev_successes = (self.success_rate * (self.iterations_contributed - 1) as f32).max(0.0f32);
+            let prev_successes =
+                (self.success_rate * (self.iterations_contributed - 1) as f32).max(0.0f32);
             self.success_rate = (prev_successes + 1.0) / self.iterations_contributed as f32;
         } else {
             self.failure_streak += 1;
@@ -82,7 +86,8 @@ impl AgentMetrics {
             let q = quality.unwrap_or(0.3);
             self.avg_quality = 0.8 * self.avg_quality + 0.2 * q;
 
-            let prev_successes = (self.success_rate * (self.iterations_contributed - 1) as f32).max(0.0f32);
+            let prev_successes =
+                (self.success_rate * (self.iterations_contributed - 1) as f32).max(0.0f32);
             self.success_rate = prev_successes / self.iterations_contributed as f32;
         }
     }
@@ -493,7 +498,9 @@ mod tests {
         mgr.record_outcome("agent-x", false, Some(0.2), 80.0);
         mgr.record_outcome("agent-x", false, Some(0.35), 120.0);
 
-        let event = mgr.retire_agent("agent-x", "sustained low performance").unwrap();
+        let event = mgr
+            .retire_agent("agent-x", "sustained low performance")
+            .unwrap();
         assert_eq!(event.action, "retired");
         assert!(event.handoff_summary.is_some());
 

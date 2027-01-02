@@ -729,14 +729,19 @@ async fn handle_session_prompt_v2(
                 // Treat exactly like the raw-text "repush" detection.
                 // We pass repush=true so handle_chat_completion skips re-adding the user turn.
                 let _ = chat_logger::log_user(&message_text);
-                let text = match run_ai_and_collect(&agent, &session_id, &message_text, &cx, true).await {
+                let text = match run_ai_and_collect(&agent, &session_id, &message_text, &cx, true)
+                    .await
+                {
                     Ok(t) => t,
                     Err(e) => {
                         let err_text = format!("❌ Repush failed: {}", e);
                         let update = SessionUpdate::AgentMessageChunk(ContentChunk::new(
                             ContentBlock::Text(TextContent::new(&err_text)),
                         ));
-                        send_session_notif(&SessionNotification::new(session_id.clone(), update), &cx);
+                        send_session_notif(
+                            &SessionNotification::new(session_id.clone(), update),
+                            &cx,
+                        );
                         let r = responder
                             .respond(agent_client_protocol::schema::v1::PromptResponse::new(
                                 agent_client_protocol::schema::v1::StopReason::EndTurn,
@@ -746,9 +751,9 @@ async fn handle_session_prompt_v2(
                     }
                 };
                 let _ = chat_logger::log_assistant(&text);
-                let update = SessionUpdate::AgentMessageChunk(ContentChunk::new(ContentBlock::Text(
-                    TextContent::new(&text),
-                )));
+                let update = SessionUpdate::AgentMessageChunk(ContentChunk::new(
+                    ContentBlock::Text(TextContent::new(&text)),
+                ));
                 let notif = SessionNotification::new(session_id.clone(), update);
                 send_session_notif(&notif, &cx);
                 let r = responder
@@ -815,7 +820,10 @@ async fn handle_session_prompt_v2(
                         let hint_chunk = SessionUpdate::AgentMessageChunk(ContentChunk::new(
                             ContentBlock::Text(TextContent::new(hint)),
                         ));
-                        send_session_notif(&SessionNotification::new(session_id.clone(), hint_chunk), &cx);
+                        send_session_notif(
+                            &SessionNotification::new(session_id.clone(), hint_chunk),
+                            &cx,
+                        );
                     }
 
                     let r = responder
@@ -958,8 +966,14 @@ async fn run_ai_and_collect(
 
     // When repush=true the caller (handle_session_prompt_v2) already decided
     // not to duplicate the user turn. We simply forward the flag.
-    let chat_fut =
-        agent.handle_chat_completion(session_id, message, None, Some(tx), Some(perm_bridge_arc), repush);
+    let chat_fut = agent.handle_chat_completion(
+        session_id,
+        message,
+        None,
+        Some(tx),
+        Some(perm_bridge_arc),
+        repush,
+    );
     tokio::pin!(chat_fut);
 
     let response_text;
@@ -2177,13 +2191,14 @@ async fn handle_session_fork(params: &Value, agent: &GrokAcpAgent) -> Result<Val
         req.session_id.0, new_sid.0
     );
 
-    agent
-        .fork_session(&req.session_id, new_sid.clone())
-        .await?;
+    agent.fork_session(&req.session_id, new_sid.clone()).await?;
 
     // Also start chat logging for the new forked session
     if let Err(e) = chat_logger::start_session(&new_sid.0) {
-        warn!("session/fork: failed to start chat log for new session: {}", e);
+        warn!(
+            "session/fork: failed to start chat log for new session: {}",
+            e
+        );
     }
 
     let resp = SessionForkResponse::new(new_sid);
@@ -2206,7 +2221,10 @@ async fn handle_session_resume(params: &Value, agent: &GrokAcpAgent) -> Result<V
     // Return a response compatible with ACP 2.1.0 RestoredSession contract
     let restored = crate::acp::protocol::RestoredSession::new(
         sid.clone(),
-        params.get("cwd").and_then(|v| v.as_str()).map(|s| s.to_string()),
+        params
+            .get("cwd")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string()),
         crate::acp::protocol::make_load_session_response(&sid),
     );
 
@@ -2559,7 +2577,9 @@ where
             //   let agent = Arc::new(GrokAcpAgent::new(...).await?);
             //   let agent_for_run = Arc::clone(&agent);
             //   ... run ... then query via the original Arc.
-            tracing::warn!("run_acp_session_for_test_arc: could not unwrap Arc (multiple refs). State queries may see stale data.");
+            tracing::warn!(
+                "run_acp_session_for_test_arc: could not unwrap Arc (multiple refs). State queries may see stale data."
+            );
             GrokAcpAgent::new(crate::config::Config::default(), None).await?
         }
     };

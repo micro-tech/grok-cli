@@ -90,11 +90,21 @@ impl Task {
     /// 327.20: Simple definition health score (0.0–1.0).
     pub fn definition_health(&self) -> f32 {
         let mut s = 0.0f32;
-        if !self.title.trim().is_empty() { s += 0.15; }
-        if self.description.len() > 30 { s += 0.15; }
-        if self.details.len() > 120 { s += 0.25; }
-        if !self.test_strategy.trim().is_empty() { s += 0.30; }
-        if self.test_strategy.len() > 25 { s += 0.15; }
+        if !self.title.trim().is_empty() {
+            s += 0.15;
+        }
+        if self.description.len() > 30 {
+            s += 0.15;
+        }
+        if self.details.len() > 120 {
+            s += 0.25;
+        }
+        if !self.test_strategy.trim().is_empty() {
+            s += 0.30;
+        }
+        if self.test_strategy.len() > 25 {
+            s += 0.15;
+        }
         s.min(1.0)
     }
 }
@@ -237,10 +247,12 @@ impl TaskListAdapter {
         }
 
         // Guardrail: Round-trip parse to guarantee it's valid JSON that will load later.
-        let _roundtrip: TaskList = serde_json::from_str(&json)
-            .map_err(|e| HOHError::Other(format!(
-                "HOH guardrail: Serialized task list failed round-trip JSON parse: {}", e
-            )))?;
+        let _roundtrip: TaskList = serde_json::from_str(&json).map_err(|e| {
+            HOHError::Other(format!(
+                "HOH guardrail: Serialized task list failed round-trip JSON parse: {}",
+                e
+            ))
+        })?;
 
         // Ensure .zed directory exists
         if let Some(parent) = self.task_file.parent() {
@@ -311,10 +323,20 @@ impl TaskListAdapter {
         let id_map: HashMap<u64, &Task> = all_tasks.iter().map(|t| (t.id, *t)).collect();
 
         // === 2. Invalid status values ===
-        const VALID_STATUSES: &[&str] = &["pending", "in_progress", "done", "cancelled", "deferred", "blocked"];
+        const VALID_STATUSES: &[&str] = &[
+            "pending",
+            "in_progress",
+            "done",
+            "cancelled",
+            "deferred",
+            "blocked",
+        ];
         for task in &all_tasks {
             if !VALID_STATUSES.contains(&task.status.as_str()) {
-                problems.push(format!("Task {} has invalid status: '{}'", task.id, task.status));
+                problems.push(format!(
+                    "Task {} has invalid status: '{}'",
+                    task.id, task.status
+                ));
             }
         }
 
@@ -322,7 +344,10 @@ impl TaskListAdapter {
         const VALID_PRIORITIES: &[&str] = &["high", "medium", "low"];
         for task in &all_tasks {
             if !VALID_PRIORITIES.contains(&task.priority.as_str()) {
-                problems.push(format!("Task {} has invalid priority: '{}'", task.id, task.priority));
+                problems.push(format!(
+                    "Task {} has invalid priority: '{}'",
+                    task.id, task.priority
+                ));
             }
         }
 
@@ -374,7 +399,10 @@ impl TaskListAdapter {
         // === 8. Circular dependencies (using simple DFS) ===
         for task in &all_tasks {
             if self.has_cycle(task.id, &list.tasks, &mut vec![]) {
-                problems.push(format!("Circular dependency detected involving task {}", task.id));
+                problems.push(format!(
+                    "Circular dependency detected involving task {}",
+                    task.id
+                ));
             }
         }
 
@@ -395,7 +423,12 @@ impl TaskListAdapter {
     }
 
     #[allow(dead_code)]
-    fn check_duplicates(&self, task: &Task, seen: &mut std::collections::HashSet<u64>, problems: &mut Vec<String>) {
+    fn check_duplicates(
+        &self,
+        task: &Task,
+        seen: &mut std::collections::HashSet<u64>,
+        problems: &mut Vec<String>,
+    ) {
         if !seen.insert(task.id) {
             problems.push(format!("Duplicate task ID found: {}", task.id));
         }
@@ -579,7 +612,9 @@ impl TaskListAdapter {
     /// Returns human-readable conflict descriptions.
     pub fn detect_conflicts(&self, list: &TaskList) -> Vec<String> {
         let mut conflicts = Vec::new();
-        let pending: Vec<&Task> = list.tasks.iter()
+        let pending: Vec<&Task> = list
+            .tasks
+            .iter()
             .filter(|t| t.status == "pending")
             .collect();
 
@@ -602,7 +637,14 @@ impl TaskListAdapter {
                     let a_text = format!("{} {}", a.title, a.details).to_lowercase();
                     let b_text = format!("{} {}", b.title, b.details).to_lowercase();
 
-                    let overlap_keywords = ["refactor", "architecture", "core", "main", "primary", "system"];
+                    let overlap_keywords = [
+                        "refactor",
+                        "architecture",
+                        "core",
+                        "main",
+                        "primary",
+                        "system",
+                    ];
                     let mut hits = 0;
                     for kw in &overlap_keywords {
                         if a_text.contains(kw) && b_text.contains(kw) {
@@ -755,10 +797,8 @@ impl TaskListAdapter {
             .await
             .map_err(|e| HOHError::Other(format!("Failed to read versions index: {}", e)))?;
 
-        let versions: Vec<TaskListVersionMeta> =
-            serde_json::from_str(&content).map_err(|e| {
-                HOHError::Other(format!("Failed to parse versions index: {}", e))
-            })?;
+        let versions: Vec<TaskListVersionMeta> = serde_json::from_str(&content)
+            .map_err(|e| HOHError::Other(format!("Failed to parse versions index: {}", e)))?;
 
         Ok(versions)
     }
@@ -767,10 +807,7 @@ impl TaskListAdapter {
     pub async fn load_version(&self, version_id: &str) -> Result<TaskList, HOHError> {
         let path = self.versions_dir().join(format!("{}.json", version_id));
         if !path.exists() {
-            return Err(HOHError::Other(format!(
-                "Version {} not found",
-                version_id
-            )));
+            return Err(HOHError::Other(format!("Version {} not found", version_id)));
         }
 
         let content = tokio::fs::read_to_string(&path)
@@ -869,10 +906,7 @@ mod tests {
         let adapter = TaskListAdapter::new(dir.path().to_path_buf(), true); // simulation
 
         let list = TaskList::default();
-        let vid = adapter
-            .save_versioned(&list, "sim", "test")
-            .await
-            .unwrap();
+        let vid = adapter.save_versioned(&list, "sim", "test").await.unwrap();
         assert_eq!(vid, "sim-noop");
 
         let versions = adapter.list_versions().await.unwrap();

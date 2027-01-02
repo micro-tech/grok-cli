@@ -4,8 +4,8 @@
 //! Provides high-level strategic objectives, milestones, and trade-off decisions
 //! that influence short-term planning in a coherent way.
 
-use serde::{Deserialize, Serialize};
 use crate::hoh::state::HOHError;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
 pub enum StrategyStatus {
@@ -74,38 +74,62 @@ impl LongTermStrategyEngine {
         // === Heuristic strategy generation / evolution ===
 
         // 1. Core self-improvement strategy (meta)
-        if (goal_text.contains("self") || goal_text.contains("meta") || goal_text.contains("improve"))
-            && !self.strategies.iter().any(|s| s.description.contains("self-improvement") && s.status == StrategyStatus::Active) {
-                let strat = StrategicGoal {
-                    id: format!("strat-self-improve-{}", current_iteration),
-                    description: "Drive continuous, measurable self-improvement of the HOH system itself".to_string(),
-                    horizon_iterations: 80,
-                    priority: 0.92,
-                    milestones: vec![
-                        Milestone { name: "Meta-planning loop stable".into(), target_iteration: current_iteration + 15, achieved: false, notes: "".into() },
-                        Milestone { name: "Meta-improvement rate > 0.15 sustained".into(), target_iteration: current_iteration + 40, achieved: false, notes: "".into() },
-                    ],
-                    tradeoffs: vec![
-                        "Short-term feature velocity vs long-term capability growth".into(),
-                        "Risk of over-optimization / local maxima".into(),
-                    ],
-                    success_criteria: vec![
-                        "Meta-evaluation health trending upward".into(),
-                        "Number of successful self-refinements per 10 iterations >= 2".into(),
-                    ],
-                    status: StrategyStatus::Active,
-                    created_at: current_iteration,
-                    last_reviewed: current_iteration,
-                    influence_count: 0,
-                };
-                self.strategies.push(strat.clone());
-                new_or_updated.push(strat);
-            }
+        if (goal_text.contains("self")
+            || goal_text.contains("meta")
+            || goal_text.contains("improve"))
+            && !self.strategies.iter().any(|s| {
+                s.description.contains("self-improvement") && s.status == StrategyStatus::Active
+            })
+        {
+            let strat = StrategicGoal {
+                id: format!("strat-self-improve-{}", current_iteration),
+                description:
+                    "Drive continuous, measurable self-improvement of the HOH system itself"
+                        .to_string(),
+                horizon_iterations: 80,
+                priority: 0.92,
+                milestones: vec![
+                    Milestone {
+                        name: "Meta-planning loop stable".into(),
+                        target_iteration: current_iteration + 15,
+                        achieved: false,
+                        notes: "".into(),
+                    },
+                    Milestone {
+                        name: "Meta-improvement rate > 0.15 sustained".into(),
+                        target_iteration: current_iteration + 40,
+                        achieved: false,
+                        notes: "".into(),
+                    },
+                ],
+                tradeoffs: vec![
+                    "Short-term feature velocity vs long-term capability growth".into(),
+                    "Risk of over-optimization / local maxima".into(),
+                ],
+                success_criteria: vec![
+                    "Meta-evaluation health trending upward".into(),
+                    "Number of successful self-refinements per 10 iterations >= 2".into(),
+                ],
+                status: StrategyStatus::Active,
+                created_at: current_iteration,
+                last_reviewed: current_iteration,
+                influence_count: 0,
+            };
+            self.strategies.push(strat.clone());
+            new_or_updated.push(strat);
+        }
 
         // 2. Multi-agent / Harness-of-Harness maturity
-        if (goal_text.contains("agent") || goal_text.contains("multi") || goal_text.contains("harness") || goal_text.contains("orchestrat"))
-            && !self.strategies.iter().any(|s| s.description.contains("multi-agent harness")) {
-                let strat = StrategicGoal {
+        if (goal_text.contains("agent")
+            || goal_text.contains("multi")
+            || goal_text.contains("harness")
+            || goal_text.contains("orchestrat"))
+            && !self
+                .strategies
+                .iter()
+                .any(|s| s.description.contains("multi-agent harness"))
+        {
+            let strat = StrategicGoal {
                     id: format!("strat-multi-agent-{}", current_iteration),
                     description: "Evolve HOH into a mature Harness-of-Harnesses with effective multi-agent collaboration and skill evolution".to_string(),
                     horizon_iterations: 60,
@@ -121,51 +145,75 @@ impl LongTermStrategyEngine {
                     last_reviewed: current_iteration,
                     influence_count: 0,
                 };
-                self.strategies.push(strat.clone());
-                new_or_updated.push(strat);
-            }
+            self.strategies.push(strat.clone());
+            new_or_updated.push(strat);
+        }
 
         // 3. Innovation & creativity acceleration
-        if (goal_text.contains("creativ") || goal_text.contains("novel") || goal_text.contains("idea"))
-            && !self.strategies.iter().any(|s| s.description.contains("innovation")) {
-                let strat = StrategicGoal {
-                    id: format!("strat-innovation-{}", current_iteration),
-                    description: "Accelerate generation and successful integration of novel, high-value ideas".to_string(),
-                    horizon_iterations: 45,
-                    priority: 0.75,
-                    milestones: vec![
-                        Milestone { name: "Creative ideas regularly materialize into tasks/patches".into(), target_iteration: current_iteration + 12, achieved: false, notes: "".into() },
-                    ],
-                    tradeoffs: vec!["Exploration (novelty) vs exploitation (stability)".into()],
-                    success_criteria: vec!["At least 1 creative-originated improvement accepted per 5 iterations".into()],
-                    status: StrategyStatus::Active,
-                    created_at: current_iteration,
-                    last_reviewed: current_iteration,
-                    influence_count: 0,
-                };
-                self.strategies.push(strat.clone());
-                new_or_updated.push(strat);
-            }
+        if (goal_text.contains("creativ")
+            || goal_text.contains("novel")
+            || goal_text.contains("idea"))
+            && !self
+                .strategies
+                .iter()
+                .any(|s| s.description.contains("innovation"))
+        {
+            let strat = StrategicGoal {
+                id: format!("strat-innovation-{}", current_iteration),
+                description:
+                    "Accelerate generation and successful integration of novel, high-value ideas"
+                        .to_string(),
+                horizon_iterations: 45,
+                priority: 0.75,
+                milestones: vec![Milestone {
+                    name: "Creative ideas regularly materialize into tasks/patches".into(),
+                    target_iteration: current_iteration + 12,
+                    achieved: false,
+                    notes: "".into(),
+                }],
+                tradeoffs: vec!["Exploration (novelty) vs exploitation (stability)".into()],
+                success_criteria: vec![
+                    "At least 1 creative-originated improvement accepted per 5 iterations".into(),
+                ],
+                status: StrategyStatus::Active,
+                created_at: current_iteration,
+                last_reviewed: current_iteration,
+                influence_count: 0,
+            };
+            self.strategies.push(strat.clone());
+            new_or_updated.push(strat);
+        }
 
         // 4. Long-term knowledge & memory (cross-iteration learning)
-        if (goal_text.contains("memory") || goal_text.contains("knowledge") || goal_text.contains("okf"))
-            && !self.strategies.iter().any(|s| s.description.contains("long-term knowledge")) {
-                let strat = StrategicGoal {
-                    id: format!("strat-knowledge-{}", current_iteration),
-                    description: "Build robust long-term knowledge consolidation and retrieval across iterations".to_string(),
-                    horizon_iterations: 70,
-                    priority: 0.82,
-                    milestones: vec![],
-                    tradeoffs: vec!["Storage/compute cost vs recall quality".into()],
-                    success_criteria: vec!["High-value past iteration insights are automatically surfaced in planning".into()],
-                    status: StrategyStatus::Active,
-                    created_at: current_iteration,
-                    last_reviewed: current_iteration,
-                    influence_count: 0,
-                };
-                self.strategies.push(strat.clone());
-                new_or_updated.push(strat);
-            }
+        if (goal_text.contains("memory")
+            || goal_text.contains("knowledge")
+            || goal_text.contains("okf"))
+            && !self
+                .strategies
+                .iter()
+                .any(|s| s.description.contains("long-term knowledge"))
+        {
+            let strat = StrategicGoal {
+                id: format!("strat-knowledge-{}", current_iteration),
+                description:
+                    "Build robust long-term knowledge consolidation and retrieval across iterations"
+                        .to_string(),
+                horizon_iterations: 70,
+                priority: 0.82,
+                milestones: vec![],
+                tradeoffs: vec!["Storage/compute cost vs recall quality".into()],
+                success_criteria: vec![
+                    "High-value past iteration insights are automatically surfaced in planning"
+                        .into(),
+                ],
+                status: StrategyStatus::Active,
+                created_at: current_iteration,
+                last_reviewed: current_iteration,
+                influence_count: 0,
+            };
+            self.strategies.push(strat.clone());
+            new_or_updated.push(strat);
+        }
 
         // Review & update existing strategies
         for strat in &mut self.strategies {
@@ -185,14 +233,17 @@ impl LongTermStrategyEngine {
 
             // Auto-complete if many milestones achieved
             let achieved = strat.milestones.iter().filter(|m| m.achieved).count();
-            if !strat.milestones.is_empty() && achieved as f32 / strat.milestones.len() as f32 >= 0.8 {
+            if !strat.milestones.is_empty()
+                && achieved as f32 / strat.milestones.len() as f32 >= 0.8
+            {
                 strat.status = StrategyStatus::Completed;
             }
         }
 
         // Prune very old low-priority abandoned strategies (keep history lean)
         self.strategies.retain(|s| {
-            !(s.status == StrategyStatus::Abandoned && current_iteration.saturating_sub(s.created_at) > 120)
+            !(s.status == StrategyStatus::Abandoned
+                && current_iteration.saturating_sub(s.created_at) > 120)
         });
 
         if !self.simulation_mode && !new_or_updated.is_empty() {
@@ -212,14 +263,18 @@ impl LongTermStrategyEngine {
         goals: &mut Vec<String>,
         improvement_suggestions: &mut Vec<String>,
     ) {
-        let active: Vec<_> = self.strategies
+        let active: Vec<_> = self
+            .strategies
             .iter()
             .filter(|s| s.status == StrategyStatus::Active && s.priority >= 0.65)
             .collect();
 
         for strat in &active {
             // Add a strategic goal signal
-            let strat_goal = format!("STRATEGIC (361.9): {} [horizon: {} iter]", strat.description, strat.horizon_iterations);
+            let strat_goal = format!(
+                "STRATEGIC (361.9): {} [horizon: {} iter]",
+                strat.description, strat.horizon_iterations
+            );
             if !goals.contains(&strat_goal) {
                 goals.push(strat_goal);
             }
@@ -256,7 +311,10 @@ impl LongTermStrategyEngine {
     pub fn mark_milestone_achieved(&mut self, strategy_id: &str, milestone_name: &str) {
         if let Some(strat) = self.strategies.iter_mut().find(|s| s.id == strategy_id) {
             for m in &mut strat.milestones {
-                if m.name.to_lowercase().contains(&milestone_name.to_lowercase()) {
+                if m.name
+                    .to_lowercase()
+                    .contains(&milestone_name.to_lowercase())
+                {
                     m.achieved = true;
                     m.notes = format!("Achieved around iteration {}", strat.last_reviewed);
                 }

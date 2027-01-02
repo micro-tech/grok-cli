@@ -4,7 +4,12 @@ use crate::hoh::tasklist_adapter::Task;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub enum DifficultyLevel { Easy, Medium, Hard, VeryHard }
+pub enum DifficultyLevel {
+    Easy,
+    Medium,
+    Hard,
+    VeryHard,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DifficultyEstimate {
@@ -32,17 +37,30 @@ pub fn estimate_difficulty(task: &Task) -> DifficultyEstimate {
 
     // Complexity keywords
     let text = format!("{} {} {}", task.title, task.description, task.details).to_lowercase();
-    for kw in &["async", "unsafe", "concurren", "distributed", "security", "crypto",
-                "migration", "refactor", "architecture", "redesign", "integrate"] {
-        if text.contains(kw) { score += 0.04; }
+    for kw in &[
+        "async",
+        "unsafe",
+        "concurren",
+        "distributed",
+        "security",
+        "crypto",
+        "migration",
+        "refactor",
+        "architecture",
+        "redesign",
+        "integrate",
+    ] {
+        if text.contains(kw) {
+            score += 0.04;
+        }
     }
     score = score.clamp(0.0, 1.0);
 
     let level = match score {
         s if s < 0.25 => DifficultyLevel::Easy,
-        s if s < 0.5  => DifficultyLevel::Medium,
+        s if s < 0.5 => DifficultyLevel::Medium,
         s if s < 0.75 => DifficultyLevel::Hard,
-        _             => DifficultyLevel::VeryHard,
+        _ => DifficultyLevel::VeryHard,
     };
 
     DifficultyEstimate {
@@ -51,7 +69,10 @@ pub fn estimate_difficulty(task: &Task) -> DifficultyEstimate {
         score,
         rationale: format!(
             "subtasks={}, deps={}, detail_words={}, score={:.2}",
-            task.subtasks.len(), task.dependencies.len(), detail_words, score
+            task.subtasks.len(),
+            task.dependencies.len(),
+            detail_words,
+            score
         ),
     }
 }
@@ -66,14 +87,22 @@ mod tests {
 
     #[test]
     fn test_simple_task_is_easy() {
-        let t = Task { id: 1, title: "Do X".into(), ..Default::default() };
+        let t = Task {
+            id: 1,
+            title: "Do X".into(),
+            ..Default::default()
+        };
         let e = estimate_difficulty(&t);
         assert_eq!(e.level, DifficultyLevel::Easy);
     }
 
     #[test]
     fn test_complex_task_harder() {
-        let mut t = Task { id: 2, title: "Redesign async distributed architecture".into(), ..Default::default() };
+        let mut t = Task {
+            id: 2,
+            title: "Redesign async distributed architecture".into(),
+            ..Default::default()
+        };
         t.details = "Very long details ".repeat(20);
         t.dependencies = vec![1, 2, 3, 4];
         let e = estimate_difficulty(&t);

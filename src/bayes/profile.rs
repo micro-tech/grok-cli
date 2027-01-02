@@ -32,7 +32,10 @@ pub fn load_profile() -> Option<HashMap<String, f32>> {
             }
         },
         Err(e) => {
-            warn!("Failed to read Bayesian profile {:?}: {}. Using defaults.", path, e);
+            warn!(
+                "Failed to read Bayesian profile {:?}: {}. Using defaults.",
+                path, e
+            );
             None
         }
     }

@@ -1,10 +1,12 @@
 //! HOH Outer Loop Manager (Task 297.1 + core orchestration + 327 TaskList Intelligence)
 
-use crate::hoh::planner::HOHPlanner;
-use crate::hoh::state::{IterationState, IterationStatus, HOHPlan, PatchSet, EvaluationReport, HOHError};
-use crate::hoh::tasklist_adapter::TaskListAdapter;
+use crate::hoh::patch_applier::{ApplyConfig, apply_patches};
 use crate::hoh::patch_capture::{capture_patch, capture_patch_with_content};
-use crate::hoh::patch_applier::{apply_patches, ApplyConfig};
+use crate::hoh::planner::HOHPlanner;
+use crate::hoh::state::{
+    EvaluationReport, HOHError, HOHPlan, IterationState, IterationStatus, PatchSet,
+};
+use crate::hoh::tasklist_adapter::TaskListAdapter;
 use std::path::PathBuf;
 
 #[derive(Debug, Default)]
@@ -22,7 +24,8 @@ pub struct HOHManager {
     /// The central Harness-of-Harness multi-agent orchestrator (361.7/361.8).
     /// This is the "inner harness" that coordinates specialized agents, runs sim-first
     /// predictions, performs delegations via the collaboration protocol, and evolves skills.
-    pub multi_agent_orchestrator: Option<crate::hoh::multi_agent_orchestrator::MultiAgentOrchestrator>,
+    pub multi_agent_orchestrator:
+        Option<crate::hoh::multi_agent_orchestrator::MultiAgentOrchestrator>,
     /// Long-Term Strategy Engine (361.9) — maintains strategic objectives that span many iterations.
     /// These goals influence short-term planning coherently across the outer HOH loop.
     pub long_term_strategy_engine: Option<crate::hoh::long_term_strategy::LongTermStrategyEngine>,
@@ -55,8 +58,12 @@ impl HOHManager {
             data_dir,
             project_root: project_root.clone(),
             planner: Some(HOHPlanner::new(project_root.clone(), simulation)),
-            multi_agent_orchestrator: Some(crate::hoh::multi_agent_orchestrator::MultiAgentOrchestrator::new(simulation)),
-            long_term_strategy_engine: Some(crate::hoh::long_term_strategy::LongTermStrategyEngine::new(simulation)),
+            multi_agent_orchestrator: Some(
+                crate::hoh::multi_agent_orchestrator::MultiAgentOrchestrator::new(simulation),
+            ),
+            long_term_strategy_engine: Some(
+                crate::hoh::long_term_strategy::LongTermStrategyEngine::new(simulation),
+            ),
             ..Default::default()
         };
 
@@ -79,10 +86,14 @@ impl HOHManager {
             *p = HOHPlanner::new(self.project_root.clone(), self.config.simulation_mode);
         }
         if let Some(o) = &mut self.multi_agent_orchestrator {
-            *o = crate::hoh::multi_agent_orchestrator::MultiAgentOrchestrator::new(self.config.simulation_mode);
+            *o = crate::hoh::multi_agent_orchestrator::MultiAgentOrchestrator::new(
+                self.config.simulation_mode,
+            );
         }
         if let Some(s) = &mut self.long_term_strategy_engine {
-            *s = crate::hoh::long_term_strategy::LongTermStrategyEngine::new(self.config.simulation_mode);
+            *s = crate::hoh::long_term_strategy::LongTermStrategyEngine::new(
+                self.config.simulation_mode,
+            );
         }
         self
     }
@@ -96,7 +107,9 @@ impl HOHManager {
         }
 
         let mut state = IterationState::new(
-            self.current_iteration.as_ref().map_or(1, |s| s.iteration_id + 1)
+            self.current_iteration
+                .as_ref()
+                .map_or(1, |s| s.iteration_id + 1),
         );
 
         // Phase 1: Planning (now uses real TaskListAdapter + prioritization + 361.x)
@@ -129,26 +142,45 @@ impl HOHManager {
 
         // 405-410 new engines
         if !plan.agent_evolution_events.is_empty() {
-            tracing::info!(count = plan.agent_evolution_events.len(), "HOH (405): {} agent evolution events", plan.agent_evolution_events.len());
+            tracing::info!(
+                count = plan.agent_evolution_events.len(),
+                "HOH (405): {} agent evolution events",
+                plan.agent_evolution_events.len()
+            );
         }
         if !plan.multi_domain_outputs.is_empty() {
-            tracing::info!(count = plan.multi_domain_outputs.len(), "HOH (406): multi-domain reasoning across {} domains", plan.multi_domain_outputs.len());
+            tracing::info!(
+                count = plan.multi_domain_outputs.len(),
+                "HOH (406): multi-domain reasoning across {} domains",
+                plan.multi_domain_outputs.len()
+            );
         }
         if !plan.governance_decisions.is_empty() {
-            tracing::info!(count = plan.governance_decisions.len(), "HOH (407): governance decisions/blocks");
+            tracing::info!(
+                count = plan.governance_decisions.len(),
+                "HOH (407): governance decisions/blocks"
+            );
         }
         if !plan.ethics_checks.is_empty() {
-            tracing::info!(count = plan.ethics_checks.len(), "HOH (408): ethics constraints triggered");
+            tracing::info!(
+                count = plan.ethics_checks.len(),
+                "HOH (408): ethics constraints triggered"
+            );
         }
         if !plan.meta_plans.is_empty() {
-            tracing::info!(count = plan.meta_plans.len(), "HOH (409): {} meta-plans for HOH self-improvement", plan.meta_plans.len());
+            tracing::info!(
+                count = plan.meta_plans.len(),
+                "HOH (409): {} meta-plans for HOH self-improvement",
+                plan.meta_plans.len()
+            );
         }
         if let Some(eval) = &plan.meta_evaluation {
             tracing::info!(
                 health = eval.overall_health,
                 improvement = eval.improvement_rate,
                 "HOH (410): meta-evaluation health={:.2} improvement_rate={:.2}",
-                eval.overall_health, eval.improvement_rate
+                eval.overall_health,
+                eval.improvement_rate
             );
         }
 
@@ -162,7 +194,11 @@ impl HOHManager {
             for (i, out) in plan.simulation_outcomes.iter().take(3).enumerate() {
                 tracing::info!(
                     "  361.8[{}]: {} → success={:.2} quality={:.2} ({} participants)",
-                    i, out.scenario, out.predicted_success_rate, out.predicted_quality, out.participants.len()
+                    i,
+                    out.scenario,
+                    out.predicted_success_rate,
+                    out.predicted_quality,
+                    out.participants.len()
                 );
             }
         }
@@ -193,21 +229,27 @@ impl HOHManager {
 
         // Pass both project_root (for actual `cargo test`) and data_dir (for HOH artifacts).
         // This fixes the previous bug where tests were run from .grok/hoh/ instead of the real root.
-        let test_result = crate::hoh::testing::run_testing(&mut state, &self.project_root, &self.data_dir).await
-            .unwrap_or_else(|e| crate::hoh::testing::TestRunResult {
-                passed: false,
-                summary: format!("testing module error: {}", e),
-                raw_output: format!("error: {}", e),
-                failing_items: vec![e.to_string()],
-                exit_code: None,
-            });
+        let test_result =
+            crate::hoh::testing::run_testing(&mut state, &self.project_root, &self.data_dir)
+                .await
+                .unwrap_or_else(|e| crate::hoh::testing::TestRunResult {
+                    passed: false,
+                    summary: format!("testing module error: {}", e),
+                    raw_output: format!("error: {}", e),
+                    failing_items: vec![e.to_string()],
+                    exit_code: None,
+                });
 
         let test_passed = Some(test_result.passed);
         let test_summary = test_result.summary.clone();
         let test_output = Some(test_result.raw_output.clone());
 
         {
-            let label = if test_result.passed { "PASSED" } else { "FAILED" };
+            let label = if test_result.passed {
+                "PASSED"
+            } else {
+                "FAILED"
+            };
             state.summary = Some(format!(
                 "{} | Tests: {} — {}",
                 state.summary.clone().unwrap_or_default(),
@@ -249,9 +291,10 @@ impl HOHManager {
                         ));
                     }
                     if !test_summary.is_empty() {
-                        plan_mut.improvement_suggestions.push(
-                            format!("361.5/TEST-SUMMARY: {}", test_summary.chars().take(180).collect::<String>())
-                        );
+                        plan_mut.improvement_suggestions.push(format!(
+                            "361.5/TEST-SUMMARY: {}",
+                            test_summary.chars().take(180).collect::<String>()
+                        ));
                     }
                 }
 
@@ -277,12 +320,21 @@ impl HOHManager {
         // Phase 5: Evaluate (297.7 + 361 meta) — now with patch metrics + test result + Helix
         // Rich test data is now passed through so continual improvement and planners can see real errors.
         state.status = IterationStatus::Evaluating;
-        let eval = self.evaluate_phase(&plan, &state.patches, test_passed, test_summary.clone(), test_output.clone()).await?;
+        let eval = self
+            .evaluate_phase(
+                &plan,
+                &state.patches,
+                test_passed,
+                test_summary.clone(),
+                test_output.clone(),
+            )
+            .await?;
         state.evaluations.push(eval.clone());
 
         // === Task 411: Evaluation-Driven Self-Improvement Loop ===
         // Generate concrete, reviewable proposals from the just-completed evaluation + history.
-        let self_improvement_proposals = crate::hoh::self_improvement::generate_self_improvement_proposals(&state);
+        let self_improvement_proposals =
+            crate::hoh::self_improvement::generate_self_improvement_proposals(&state);
         if !self_improvement_proposals.is_empty() {
             tracing::info!(
                 count = self_improvement_proposals.len(),
@@ -348,7 +400,8 @@ impl HOHManager {
             test_passed,
             &test_summary,
             test_output.as_deref(),
-        ).await;
+        )
+        .await;
 
         // === Phase 6: Apply (real patch application - 297.5 + 361.5) ===
         // Only apply when tests passed and we have decent signals.
@@ -395,7 +448,11 @@ impl HOHManager {
 
         // Persist full iteration (297.10 + multi-day memory)
         if let Err(e) = crate::hoh::persistence::save_iteration(&self.project_root, &state) {
-            tracing::warn!("HOH: failed to persist iteration {}: {}", state.iteration_id, e);
+            tracing::warn!(
+                "HOH: failed to persist iteration {}: {}",
+                state.iteration_id,
+                e
+            );
         } else {
             tracing::info!("HOH: iteration {} persisted", state.iteration_id);
         }
@@ -412,7 +469,10 @@ impl HOHManager {
         // run until that approval mechanism exists. This keeps the default
         // autonomy level (`ExecuteWithApproval`) from silently modifying the
         // project tree, matching what the name promises.
-        let dry_run = !matches!(self.config.autonomy_level, crate::hoh::AutonomyLevel::FullAuto);
+        let dry_run = !matches!(
+            self.config.autonomy_level,
+            crate::hoh::AutonomyLevel::FullAuto
+        );
         ApplyConfig {
             simulation_mode: self.config.simulation_mode,
             dry_run,
@@ -455,7 +515,8 @@ impl HOHManager {
         // 327.9: Feed the most recent patch-shape score from the previous iteration
         // into the planner so TaskEvolutionEngine can adjust priorities (low score → remediation boost,
         // high score → promote well-defined tasks). (H8: local patch-shape score, not a Helix evaluation.)
-        let recent_helix_score = self.current_iteration
+        let recent_helix_score = self
+            .current_iteration
             .as_ref()
             .and_then(|s| s.evaluations.last())
             .and_then(|e| e.helix_score);
@@ -543,7 +604,10 @@ impl HOHManager {
 
         // 327.17 wiring: Ask the planner for the current scheduled tasks (full SelectedTask objects when possible)
         let scheduled_ids: Vec<u64> = if let Some(planner) = &self.planner {
-            match planner.get_next_scheduled_task_ids(8, plan.goals.clone()).await {
+            match planner
+                .get_next_scheduled_task_ids(8, plan.goals.clone())
+                .await
+            {
                 Ok(ids) if !ids.is_empty() => {
                     tracing::info!(
                         "327.17: execute_phase using live scheduled task list ({} tasks)",
@@ -590,7 +654,10 @@ impl HOHManager {
 
             let mut patch = crate::hoh::patch_capture::capture_patch_with_content(
                 vec![target_file],
-                format!("HOH execution work on task {} (361/297/327 progress) [scratch]", task_id),
+                format!(
+                    "HOH execution work on task {} (361/297/327 progress) [scratch]",
+                    task_id
+                ),
                 Some(intended),
                 "hoh_execute_phase",
             );
@@ -615,7 +682,10 @@ impl HOHManager {
 
             let mut patch = crate::hoh::patch_capture::capture_patch_with_content(
                 vec![target],
-                format!("A: Materialized {} new tasks (361.3) — scratch log", plan.materialized_task_ids.len()),
+                format!(
+                    "A: Materialized {} new tasks (361.3) — scratch log",
+                    plan.materialized_task_ids.len()
+                ),
                 Some(intended),
                 "hoh_361_materialize",
             );
@@ -628,7 +698,10 @@ impl HOHManager {
 
     fn build_task_progress_content(&self, task_id: u64, goals: &[String]) -> String {
         let mut s = String::new();
-        s.push_str(&format!("//! HOH Autonomous Execution — Task {}\n", task_id));
+        s.push_str(&format!(
+            "//! HOH Autonomous Execution — Task {}\n",
+            task_id
+        ));
         s.push_str("//! Generated by execute_phase with real intended_content.\n\n");
         s.push_str(&format!("//! Goals this iteration: {:?}\n\n", goals));
 
@@ -644,7 +717,9 @@ impl HOHManager {
         s.push_str("        Self { task_id, completed_in_iteration: true, quality: 0.82 }\n");
         s.push_str("    }\n\n");
         s.push_str("    pub fn report(&self) -> String {\n");
-        s.push_str("        format!(\"Task {} progress recorded by HOH outer loop\", self.task_id)\n");
+        s.push_str(
+            "        format!(\"Task {} progress recorded by HOH outer loop\", self.task_id)\n",
+        );
         s.push_str("    }\n");
         s.push_str("}\n\n");
 
@@ -668,7 +743,10 @@ impl HOHManager {
         let scratch = crate::hoh::persistence::scratch_dir(&self.project_root);
 
         if !plan.materialized_task_ids.is_empty() {
-            let target = scratch.join("3613_materialized.txt").to_string_lossy().to_string();
+            let target = scratch
+                .join("3613_materialized.txt")
+                .to_string_lossy()
+                .to_string();
             let intended = format!(
                 "HOH 361.3 A: Materialization Log\n{} new tasks created from autonomous refactoring actions.\nIDs: {:?}\n\nThis is a sidecar log under .grok/hoh/scratch/.\nReal mutations to task_list.json go through the guarded TaskListAdapter + EvolutionEngine.\n",
                 plan.materialized_task_ids.len(),
@@ -676,7 +754,10 @@ impl HOHManager {
             );
             let mut p = capture_patch_with_content(
                 vec![target],
-                format!("A: Materialized {} new tasks (log)", plan.materialized_task_ids.len()),
+                format!(
+                    "A: Materialized {} new tasks (log)",
+                    plan.materialized_task_ids.len()
+                ),
                 Some(intended),
                 "autonomous_refactoring",
             );
@@ -686,7 +767,10 @@ impl HOHManager {
         }
 
         for (i, stub) in plan.generated_patch_stubs.iter().enumerate() {
-            let target = scratch.join(format!("refactor_stub_{}.rs", i)).to_string_lossy().to_string();
+            let target = scratch
+                .join(format!("refactor_stub_{}.rs", i))
+                .to_string_lossy()
+                .to_string();
             let intended = format!(
                 "//! HOH 361.3 C-phase Patch Stub (diagnostic only)\n// {}\n\n// This is a *simulation / visibility* stub written to .grok/hoh/scratch/.\n// It does NOT represent a real patch that will be applied.\n// Real refactoring work is captured via the planner + patch system.\n\npub fn stub_marker() {{ /* 361.3 diagnostic */ }}\n",
                 stub
@@ -748,23 +832,36 @@ impl HOHManager {
 
         // Traceability notes (no scoring effect): what this iteration produced.
         if !plan.materialized_task_ids.is_empty() {
-            notes.push(format!("A: {} tasks materialized from refactoring", plan.materialized_task_ids.len()));
+            notes.push(format!(
+                "A: {} tasks materialized from refactoring",
+                plan.materialized_task_ids.len()
+            ));
         }
         if !plan.generated_patch_stubs.is_empty() {
-            notes.push(format!("C: {} patch stubs produced", plan.generated_patch_stubs.len()));
+            notes.push(format!(
+                "C: {} patch stubs produced",
+                plan.generated_patch_stubs.len()
+            ));
         }
         if !plan.specialized_agent_routes.is_empty() {
-            notes.push(format!("D: {} actions routed to specialists", plan.specialized_agent_routes.len()));
+            notes.push(format!(
+                "D: {} actions routed to specialists",
+                plan.specialized_agent_routes.len()
+            ));
         }
         if !plan.refactoring_actions.is_empty() {
-            notes.push(format!("361.3: {} refactoring actions generated", plan.refactoring_actions.len()));
+            notes.push(format!(
+                "361.3: {} refactoring actions generated",
+                plan.refactoring_actions.len()
+            ));
         }
 
         // === Patch quality metrics (361.5 / 297.5) ===
         // Recorded for the report only — patch shape does not move the meta
         // score (H7). The local patch-shape heuristic runs separately
         // (evaluate_patch_shape) and fills helix_score via the merge.
-        let (patch_count, files_changed_count, avg_diff_length) = self.compute_patch_metrics(patches);
+        let (patch_count, files_changed_count, avg_diff_length) =
+            self.compute_patch_metrics(patches);
         if patch_count > 0 {
             notes.push(format!(
                 "Patches: {} total, {} files touched, avg diff len {:.0}",
@@ -815,10 +912,7 @@ impl HOHManager {
         let patch_count = patches.len();
         let files_changed_count: usize = patches.iter().map(|p| p.files_changed.len()).sum();
 
-        let total_diff_len: usize = patches
-            .iter()
-            .map(|p| p.diff_summary.len())
-            .sum();
+        let total_diff_len: usize = patches.iter().map(|p| p.diff_summary.len()).sum();
 
         let avg_diff_length = if patch_count > 0 {
             total_diff_len as f32 / patch_count as f32
@@ -872,16 +966,24 @@ impl HOHManager {
                         .lines()
                         .filter(|l| {
                             let lower = l.to_lowercase();
-                            lower.contains("error") || lower.contains("failed") || lower.contains("assertion")
+                            lower.contains("error")
+                                || lower.contains("failed")
+                                || lower.contains("assertion")
                         })
                         .take(2)
                         .map(|l| l.trim())
                         .collect();
 
                     if !hints.is_empty() {
-                        format!(" | test failures: {}", hints.join(" | ").chars().take(160).collect::<String>())
+                        format!(
+                            " | test failures: {}",
+                            hints.join(" | ").chars().take(160).collect::<String>()
+                        )
                     } else {
-                        format!(" | tests failed: {}", test_summary.chars().take(120).collect::<String>())
+                        format!(
+                            " | tests failed: {}",
+                            test_summary.chars().take(120).collect::<String>()
+                        )
                     }
                 } else {
                     " | tests failed (no raw output captured)".to_string()
@@ -909,7 +1011,12 @@ impl HOHManager {
                     "HOH: {} patches, test_passed={:?}{} (327.17 scheduled)",
                     patch_count, test_passed, failure_note
                 );
-                planner.record_task_completion(&dummy_task, quality, Some(if tests_passed { 0.85 } else { 0.55 }), &notes);
+                planner.record_task_completion(
+                    &dummy_task,
+                    quality,
+                    Some(if tests_passed { 0.85 } else { 0.55 }),
+                    &notes,
+                );
             }
 
             for &task_id in &plan.materialized_task_ids {
@@ -921,8 +1028,16 @@ impl HOHManager {
                     priority: "high".to_string(),
                     ..Default::default()
                 };
-                let note = format!("Materialized via 361.3 autonomous refactoring + applied{}", failure_note);
-                planner.record_task_completion(&dummy, quality, Some(if tests_passed { 0.90 } else { 0.60 }), &note);
+                let note = format!(
+                    "Materialized via 361.3 autonomous refactoring + applied{}",
+                    failure_note
+                );
+                planner.record_task_completion(
+                    &dummy,
+                    quality,
+                    Some(if tests_passed { 0.90 } else { 0.60 }),
+                    &note,
+                );
             }
 
             if !executed_ids.is_empty() || !plan.materialized_task_ids.is_empty() {
@@ -936,5 +1051,4 @@ impl HOHManager {
             }
         }
     }
-
 }

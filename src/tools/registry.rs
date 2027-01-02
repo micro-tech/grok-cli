@@ -540,7 +540,8 @@ async fn handle_replace_memory_slot(args: &Value, _ctx: &ToolContext) -> Result<
         "mode": mode,
         "content_preview": content.chars().take(120).collect::<String>(),
         "note": "The agent harness will apply this to the current session's /replace memory slots."
-    }).to_string())
+    })
+    .to_string())
 }
 
 /// Execute a named tool with the provided JSON arguments and context.
@@ -1571,12 +1572,12 @@ pub static CORE_TOOL_NAMES: &[&str] = &[
     // Goal: minimal schema per turn + tool_search for discovery.
     // Keep only the absolute essentials for read/edit/navigate/shell + discovery.
     "read_file",
-    "replace",           // covers most write/edit needs
+    "replace", // covers most write/edit needs
     "list_directory",
     "glob_search",
     "search_file_content",
     "run_shell_command",
-    "tool_search",       // the unlock mechanism — do not remove
+    "tool_search", // the unlock mechanism — do not remove
 ];
 
 /// Filtered view of [`get_full_tool_definitions`] containing only
@@ -1828,11 +1829,7 @@ mod tests {
     fn core_tool_names_all_exist_in_registry() {
         let full_names: std::collections::HashSet<&str> = get_full_tool_definitions()
             .iter()
-            .filter_map(|v| {
-                v.get("function")?
-                    .get("name")?
-                    .as_str()
-            })
+            .filter_map(|v| v.get("function")?.get("name")?.as_str())
             .collect();
         for name in CORE_TOOL_NAMES {
             assert!(

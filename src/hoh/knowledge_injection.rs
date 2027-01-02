@@ -91,8 +91,16 @@ impl KnowledgeInjector {
             .collect();
 
         dirs.sort_by(|a, b| {
-            let an = a.file_name().and_then(|n| n.to_str()).and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
-            let bn = b.file_name().and_then(|n| n.to_str()).and_then(|s| s.parse::<u64>().ok()).unwrap_or(0);
+            let an = a
+                .file_name()
+                .and_then(|n| n.to_str())
+                .and_then(|s| s.parse::<u64>().ok())
+                .unwrap_or(0);
+            let bn = b
+                .file_name()
+                .and_then(|n| n.to_str())
+                .and_then(|s| s.parse::<u64>().ok())
+                .unwrap_or(0);
             bn.cmp(&an) // descending
         });
 
@@ -153,10 +161,15 @@ pub async fn inject_knowledge(state: &mut IterationState, project_root: &Path) {
         ));
 
         // Add high-relevance content as experiment hints
-        for bundle in okf.iter().chain(history.iter()).filter(|b| b.relevance_score >= 0.85) {
+        for bundle in okf
+            .iter()
+            .chain(history.iter())
+            .filter(|b| b.relevance_score >= 0.85)
+        {
             let snippet: String = bundle.content.lines().take(2).collect::<Vec<_>>().join(" ");
             if !snippet.is_empty() {
-                plan.experiments.push(format!("[{}] {}", bundle.source, snippet));
+                plan.experiments
+                    .push(format!("[{}] {}", bundle.source, snippet));
             }
         }
     }

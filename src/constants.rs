@@ -144,34 +144,19 @@ fn model_window_and_budget(model: &str) -> (usize, usize) {
     if m.starts_with("grok-4.3") || m.starts_with("grok-4.20") {
         (GROK4_CONTEXT_WINDOW, GROK4_CONTEXT_BUDGET)
     } else if m.starts_with("grok-4.5") || m.starts_with("grok-4.6") || m.starts_with("grok-4.7") {
-        (
-            GROK4_500K_CONTEXT_WINDOW,
-            GROK4_500K_CONTEXT_BUDGET,
-        )
+        (GROK4_500K_CONTEXT_WINDOW, GROK4_500K_CONTEXT_BUDGET)
     } else if m.starts_with("grok-4-fast") {
         (GROK4_2M_CONTEXT_WINDOW, GROK4_2M_CONTEXT_BUDGET)
     } else if m.starts_with("grok-4-latest") {
-        (
-            GROK4_500K_CONTEXT_WINDOW,
-            GROK4_500K_CONTEXT_BUDGET,
-        )
+        (GROK4_500K_CONTEXT_WINDOW, GROK4_500K_CONTEXT_BUDGET)
     } else if m.starts_with("grok-build") {
-        (
-            GROK4_256K_CONTEXT_WINDOW,
-            GROK4_256K_CONTEXT_BUDGET,
-        )
+        (GROK4_256K_CONTEXT_WINDOW, GROK4_256K_CONTEXT_BUDGET)
     } else if m == "grok-4" || m.starts_with("grok-4-") {
         // Base grok-4 and its dated variants (e.g. grok-4-0709): 256k.
-        (
-            GROK4_256K_CONTEXT_WINDOW,
-            GROK4_256K_CONTEXT_BUDGET,
-        )
+        (GROK4_256K_CONTEXT_WINDOW, GROK4_256K_CONTEXT_BUDGET)
     } else if m.starts_with("grok-4") {
         // Unrecognized grok-4.x: current flagship family standard.
-        (
-            GROK4_500K_CONTEXT_WINDOW,
-            GROK4_500K_CONTEXT_BUDGET,
-        )
+        (GROK4_500K_CONTEXT_WINDOW, GROK4_500K_CONTEXT_BUDGET)
     } else {
         (LEGACY_CONTEXT_WINDOW, LEGACY_CONTEXT_BUDGET)
     }
@@ -260,14 +245,41 @@ mod tests {
             );
         }
 
-        assert_eq!(get_default_max_output_tokens("grok-4.20"), DEFAULT_MAX_OUTPUT_TOKENS_GROK4);
-        assert_eq!(get_default_max_output_tokens("grok-4.3"), DEFAULT_MAX_OUTPUT_TOKENS_GROK4);
-        assert_eq!(get_default_max_output_tokens("grok-4-latest"), DEFAULT_MAX_OUTPUT_TOKENS_GROK4);
-        assert_eq!(get_default_max_output_tokens("grok-3-mini"), DEFAULT_MAX_OUTPUT_TOKENS_MINI);
-        assert_eq!(get_default_max_output_tokens("grok-3"), DEFAULT_MAX_OUTPUT_TOKENS_STANDARD);
-        assert_eq!(get_default_max_output_tokens("grok-coder"), DEFAULT_MAX_OUTPUT_TOKENS_STANDARD);
-        assert_eq!(get_default_max_output_tokens("Grok-Coder-v2"), DEFAULT_MAX_OUTPUT_TOKENS_STANDARD);
-        assert_eq!(get_default_max_output_tokens("unknown-model"), DEFAULT_MAX_OUTPUT_TOKENS_STANDARD);
-        assert_eq!(get_default_max_output_tokens("grok-2"), DEFAULT_MAX_OUTPUT_TOKENS_STANDARD);
+        assert_eq!(
+            get_default_max_output_tokens("grok-4.20"),
+            DEFAULT_MAX_OUTPUT_TOKENS_GROK4
+        );
+        assert_eq!(
+            get_default_max_output_tokens("grok-4.3"),
+            DEFAULT_MAX_OUTPUT_TOKENS_GROK4
+        );
+        assert_eq!(
+            get_default_max_output_tokens("grok-4-latest"),
+            DEFAULT_MAX_OUTPUT_TOKENS_GROK4
+        );
+        assert_eq!(
+            get_default_max_output_tokens("grok-3-mini"),
+            DEFAULT_MAX_OUTPUT_TOKENS_MINI
+        );
+        assert_eq!(
+            get_default_max_output_tokens("grok-3"),
+            DEFAULT_MAX_OUTPUT_TOKENS_STANDARD
+        );
+        assert_eq!(
+            get_default_max_output_tokens("grok-coder"),
+            DEFAULT_MAX_OUTPUT_TOKENS_STANDARD
+        );
+        assert_eq!(
+            get_default_max_output_tokens("Grok-Coder-v2"),
+            DEFAULT_MAX_OUTPUT_TOKENS_STANDARD
+        );
+        assert_eq!(
+            get_default_max_output_tokens("unknown-model"),
+            DEFAULT_MAX_OUTPUT_TOKENS_STANDARD
+        );
+        assert_eq!(
+            get_default_max_output_tokens("grok-2"),
+            DEFAULT_MAX_OUTPUT_TOKENS_STANDARD
+        );
     }
 }

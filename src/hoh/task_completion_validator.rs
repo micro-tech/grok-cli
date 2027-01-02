@@ -6,7 +6,11 @@ use crate::hoh::tasklist_adapter::Task;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub enum ValidationResult { Passed, Failed(String), Inconclusive(String) }
+pub enum ValidationResult {
+    Passed,
+    Failed(String),
+    Inconclusive(String),
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CompletionValidation {
@@ -40,12 +44,15 @@ pub fn validate_completion(
         return CompletionValidation {
             task_id: task.id,
             result: ValidationResult::Inconclusive(
-                "no testStrategy defined — cannot validate".to_string()
+                "no testStrategy defined — cannot validate".to_string(),
             ),
             evidence,
         };
     }
-    evidence.push(format!("testStrategy: {}", task.test_strategy.chars().take(120).collect::<String>()));
+    evidence.push(format!(
+        "testStrategy: {}",
+        task.test_strategy.chars().take(120).collect::<String>()
+    ));
 
     // If test output is available, scan for failures
     if let Some(output) = test_output {
@@ -53,7 +60,7 @@ pub fn validate_completion(
             return CompletionValidation {
                 task_id: task.id,
                 result: ValidationResult::Failed(
-                    "test output contains FAILED or errors".to_string()
+                    "test output contains FAILED or errors".to_string(),
                 ),
                 evidence,
             };
@@ -72,16 +79,16 @@ pub fn validate_completion(
 
     // All subtasks done?
     if !task.subtasks.is_empty() {
-        let pending: Vec<_> = task.subtasks.iter()
+        let pending: Vec<_> = task
+            .subtasks
+            .iter()
             .filter(|s| s.status != "done")
             .map(|s| s.title.as_str())
             .collect();
         if !pending.is_empty() {
             return CompletionValidation {
                 task_id: task.id,
-                result: ValidationResult::Failed(
-                    format!("subtasks still pending: {:?}", pending)
-                ),
+                result: ValidationResult::Failed(format!("subtasks still pending: {:?}", pending)),
                 evidence,
             };
         }
@@ -101,7 +108,8 @@ pub fn validate_all(
     test_output: Option<&str>,
     files_changed: &[String],
 ) -> Vec<CompletionValidation> {
-    tasks.iter()
+    tasks
+        .iter()
         .filter(|t| t.status == "done")
         .map(|t| validate_completion(t, test_output, files_changed))
         .filter(|v| v.result != ValidationResult::Passed)
@@ -114,7 +122,8 @@ mod tests {
 
     fn done_task() -> Task {
         Task {
-            id: 1, status: "done".to_string(),
+            id: 1,
+            status: "done".to_string(),
             test_strategy: "cargo test must pass".to_string(),
             title: "Do stuff".to_string(),
             ..Default::default()
@@ -123,7 +132,11 @@ mod tests {
 
     #[test]
     fn test_passing_output_validates() {
-        let v = validate_completion(&done_task(), Some("test result: ok. 5 passed"), &["src/a.rs".to_string()]);
+        let v = validate_completion(
+            &done_task(),
+            Some("test result: ok. 5 passed"),
+            &["src/a.rs".to_string()],
+        );
         assert_eq!(v.result, ValidationResult::Passed);
     }
 

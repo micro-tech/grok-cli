@@ -32,8 +32,7 @@ pub fn compute_reward(
     goal_keywords: &[String],
 ) -> RewardSignal {
     // Quality: test pass + helix
-    let quality_score = if test_passed { 0.5 } else { 0.1 }
-        + helix_score.unwrap_or(0.5) * 0.5;
+    let quality_score = if test_passed { 0.5 } else { 0.1 } + helix_score.unwrap_or(0.5) * 0.5;
 
     // Speed: normalize to 0–1 where 1 day = 1.0, 30 days = 0.0
     let speed_score = (1.0 - (completion_days / 30.0).min(1.0)).max(0.0);
@@ -47,7 +46,8 @@ pub fn compute_reward(
 
     // Alignment: how many goal keywords appear in the task
     let text = format!("{} {}", task.title, task.description).to_lowercase();
-    let aligned = goal_keywords.iter()
+    let aligned = goal_keywords
+        .iter()
         .filter(|kw| text.contains(kw.to_lowercase().as_str()))
         .count();
     let alignment_score = if goal_keywords.is_empty() {
@@ -56,10 +56,8 @@ pub fn compute_reward(
         (aligned as f32 / goal_keywords.len() as f32).min(1.0)
     };
 
-    let reward = quality_score * 0.4
-        + speed_score * 0.2
-        + learning_score * 0.2
-        + alignment_score * 0.2;
+    let reward =
+        quality_score * 0.4 + speed_score * 0.2 + learning_score * 0.2 + alignment_score * 0.2;
 
     RewardSignal {
         task_id: task.id,
@@ -77,7 +75,11 @@ pub fn compute_reward(
 
 /// Rank a batch of completed tasks by reward.
 pub fn rank_by_reward(signals: &mut [RewardSignal]) {
-    signals.sort_by(|a, b| b.reward.partial_cmp(&a.reward).unwrap_or(std::cmp::Ordering::Equal));
+    signals.sort_by(|a, b| {
+        b.reward
+            .partial_cmp(&a.reward)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
 }
 
 #[cfg(test)]
@@ -109,10 +111,24 @@ mod tests {
     #[test]
     fn test_rank_sorts_descending() {
         let mut signals = vec![
-            RewardSignal { task_id: 1, reward: 0.3, quality_score: 0.0,
-                speed_score: 0.0, learning_score: 0.0, alignment_score: 0.0, rationale: String::new() },
-            RewardSignal { task_id: 2, reward: 0.8, quality_score: 0.0,
-                speed_score: 0.0, learning_score: 0.0, alignment_score: 0.0, rationale: String::new() },
+            RewardSignal {
+                task_id: 1,
+                reward: 0.3,
+                quality_score: 0.0,
+                speed_score: 0.0,
+                learning_score: 0.0,
+                alignment_score: 0.0,
+                rationale: String::new(),
+            },
+            RewardSignal {
+                task_id: 2,
+                reward: 0.8,
+                quality_score: 0.0,
+                speed_score: 0.0,
+                learning_score: 0.0,
+                alignment_score: 0.0,
+                rationale: String::new(),
+            },
         ];
         rank_by_reward(&mut signals);
         assert_eq!(signals[0].task_id, 2);

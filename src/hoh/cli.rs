@@ -32,7 +32,10 @@ pub async fn handle_hoh_command(sub: &str, simulation: bool) {
             println!("[HOH] Starting iteration...");
             match manager.run_iteration().await {
                 Ok(state) => {
-                    println!("[HOH] Iteration {} completed: {:?}", state.iteration_id, state.status);
+                    println!(
+                        "[HOH] Iteration {} completed: {:?}",
+                        state.iteration_id, state.status
+                    );
                     print_iteration_summary(&state);
                 }
                 Err(e) => eprintln!("[HOH] Error: {}", e),
@@ -45,7 +48,9 @@ pub async fn handle_hoh_command(sub: &str, simulation: bool) {
                 Ok(ids) => {
                     println!("Persisted iterations: {} total", ids.len());
                     if let Some(&latest_id) = ids.last() {
-                        if let Ok(Some(state)) = persistence::load_iteration(&project_root, latest_id) {
+                        if let Ok(Some(state)) =
+                            persistence::load_iteration(&project_root, latest_id)
+                        {
                             println!("Latest completed: iteration {}", latest_id);
                             print_iteration_summary(&state);
                         }
@@ -68,7 +73,10 @@ pub async fn handle_hoh_command(sub: &str, simulation: bool) {
             println!("[HOH] === Last Iteration ===");
             match persistence::load_latest_iteration(&project_root) {
                 Ok(Some(state)) => {
-                    println!("Iteration {} (status: {:?})", state.iteration_id, state.status);
+                    println!(
+                        "Iteration {} (status: {:?})",
+                        state.iteration_id, state.status
+                    );
                     print_iteration_summary(&state);
                     println!("\n--- Plan goals ---");
                     if let Some(plan) = &state.plan {
@@ -78,7 +86,12 @@ pub async fn handle_hoh_command(sub: &str, simulation: bool) {
                     }
                     println!("\n--- Patches ({} total) ---", state.patches.len());
                     for p in state.patches.iter().take(5) {
-                        println!("  {} | {} files | {}", p.id, p.files_changed.len(), p.source);
+                        println!(
+                            "  {} | {} files | {}",
+                            p.id,
+                            p.files_changed.len(),
+                            p.source
+                        );
                     }
                     if state.patches.len() > 5 {
                         println!("  ... and {} more", state.patches.len() - 5);
@@ -96,9 +109,16 @@ pub async fn handle_hoh_command(sub: &str, simulation: bool) {
                         println!("No persisted iterations yet.");
                     } else {
                         for id in ids.iter().rev().take(10) {
-                            if let Ok(Some(state)) = persistence::load_iteration(&project_root, *id) {
+                            if let Ok(Some(state)) = persistence::load_iteration(&project_root, *id)
+                            {
                                 let summary = state.summary.as_deref().unwrap_or("no summary");
-                                println!("  {:04} | {:?} | patches={} | {}", id, state.status, state.patches.len(), summary.chars().take(60).collect::<String>());
+                                println!(
+                                    "  {:04} | {:?} | patches={} | {}",
+                                    id,
+                                    state.status,
+                                    state.patches.len(),
+                                    summary.chars().take(60).collect::<String>()
+                                );
                             }
                         }
                         if ids.len() > 10 {
@@ -117,14 +137,22 @@ pub async fn handle_hoh_command(sub: &str, simulation: bool) {
             manager.config.simulation_mode = true; // force safe
             match manager.run_iteration().await {
                 Ok(state) => {
-                    println!("[HOH] Generated {} patches in this run.", state.patches.len());
+                    println!(
+                        "[HOH] Generated {} patches in this run.",
+                        state.patches.len()
+                    );
                     for p in &state.patches {
                         println!("  Would apply: {} → {:?}", p.id, p.files_changed);
                         if dry_run {
-                            println!("    (dry-run: content preview length = {})", p.content_to_apply().len());
+                            println!(
+                                "    (dry-run: content preview length = {})",
+                                p.content_to_apply().len()
+                            );
                         }
                     }
-                    println!("[HOH] (Note: actual apply still gated by tests + meta score in FullAuto mode)");
+                    println!(
+                        "[HOH] (Note: actual apply still gated by tests + meta score in FullAuto mode)"
+                    );
                 }
                 Err(e) => eprintln!("[HOH] Apply simulation error: {}", e),
             }
@@ -147,7 +175,9 @@ pub async fn handle_hoh_command(sub: &str, simulation: bool) {
                 Ok(vers) => {
                     if vers.is_empty() {
                         println!("No versions recorded yet.");
-                        println!("Versions are created automatically on evolution cycles (when auto-apply).");
+                        println!(
+                            "Versions are created automatically on evolution cycles (when auto-apply)."
+                        );
                         println!("You can also use: grok-cli hoh save-version \"my-label\"");
                     } else {
                         println!("{} historical version(s):", vers.len());
@@ -160,7 +190,9 @@ pub async fn handle_hoh_command(sub: &str, simulation: bool) {
                         if vers.len() > 20 {
                             println!("  ... ({} more)", vers.len() - 20);
                         }
-                        println!("\nUse 'grok-cli hoh rollback <version_id>' to restore a previous snapshot.");
+                        println!(
+                            "\nUse 'grok-cli hoh rollback <version_id>' to restore a previous snapshot."
+                        );
                     }
                 }
                 Err(e) => eprintln!("Error listing versions: {}", e),
@@ -168,7 +200,10 @@ pub async fn handle_hoh_command(sub: &str, simulation: bool) {
         }
         "rollback" => {
             if let Some(id) = rest.first() {
-                println!("[HOH] Rolling back current task_list.json to version {} ...", id);
+                println!(
+                    "[HOH] Rolling back current task_list.json to version {} ...",
+                    id
+                );
                 let adapter = TaskListAdapter::new(
                     std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
                     simulation,
@@ -177,7 +212,9 @@ pub async fn handle_hoh_command(sub: &str, simulation: bool) {
                     Ok(_) => {
                         println!("[HOH] Rollback succeeded.");
                         println!("The live task list has been restored from the snapshot.");
-                        println!("A backup of the previous state was also created (task_list.json.hoh.bak).");
+                        println!(
+                            "A backup of the previous state was also created (task_list.json.hoh.bak)."
+                        );
                     }
                     Err(e) => eprintln!("[HOH] Rollback failed: {}", e),
                 }
@@ -188,29 +225,36 @@ pub async fn handle_hoh_command(sub: &str, simulation: bool) {
         }
         "save-version" => {
             let label = rest.first().copied().unwrap_or("manual-cli");
-            println!("[HOH] Creating a versioned snapshot of the current task list (label=\"{}\")...", label);
+            println!(
+                "[HOH] Creating a versioned snapshot of the current task list (label=\"{}\")...",
+                label
+            );
             let adapter = TaskListAdapter::new(
                 std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
                 simulation,
             );
             match adapter.load().await {
-                Ok(list) => {
-                    match adapter.save_versioned(&list, label, "cli").await {
-                        Ok(vid) => {
-                            println!("[HOH] Version created: {}", vid);
-                            println!("(The live task_list.json was left unchanged; snapshot is stored separately.)");
-                        }
-                        Err(e) => eprintln!("[HOH] Failed to create version: {}", e),
+                Ok(list) => match adapter.save_versioned(&list, label, "cli").await {
+                    Ok(vid) => {
+                        println!("[HOH] Version created: {}", vid);
+                        println!(
+                            "(The live task_list.json was left unchanged; snapshot is stored separately.)"
+                        );
                     }
-                }
+                    Err(e) => eprintln!("[HOH] Failed to create version: {}", e),
+                },
                 Err(e) => eprintln!("[HOH] Could not load current task list: {}", e),
             }
         }
 
         _ => {
             println!("Unknown hoh subcommand: '{}'", cmd);
-            println!("Available subcommands: start, status, last, history, apply [--dry-run], simulate,");
-            println!("                       versions, rollback <version_id>, save-version [label]");
+            println!(
+                "Available subcommands: start, status, last, history, apply [--dry-run], simulate,"
+            );
+            println!(
+                "                       versions, rollback <version_id>, save-version [label]"
+            );
             println!();
             println!("Full invocation (use the actual binary name):");
             println!("  grok-cli hoh versions");
@@ -231,7 +275,10 @@ fn print_iteration_summary(state: &IterationState) {
     println!("  Evaluations: {}", state.evaluations.len());
     if let Some(plan) = &state.plan {
         println!("  Materialized tasks: {}", plan.materialized_task_ids.len());
-        println!("  Patch stubs (361.3 C): {}", plan.generated_patch_stubs.len());
+        println!(
+            "  Patch stubs (361.3 C): {}",
+            plan.generated_patch_stubs.len()
+        );
         println!("  Creative ideas (401): {}", plan.creative_ideas.len());
         for idea in plan.creative_ideas.iter().take(3) {
             println!(
@@ -240,7 +287,10 @@ fn print_iteration_summary(state: &IterationState) {
             );
         }
 
-        println!("  Architecture designs (402): {}", plan.architecture_designs.len());
+        println!(
+            "  Architecture designs (402): {}",
+            plan.architecture_designs.len()
+        );
         for d in plan.architecture_designs.iter().take(3) {
             println!(
                 "    • {} (score {:.2} | {} modules | {} steps)",
@@ -251,7 +301,10 @@ fn print_iteration_summary(state: &IterationState) {
             );
         }
 
-        println!("  Agent lifecycle events (403): {}", plan.agent_lifecycle_events.len());
+        println!(
+            "  Agent lifecycle events (403): {}",
+            plan.agent_lifecycle_events.len()
+        );
         for ev in plan.agent_lifecycle_events.iter().take(4) {
             println!(
                 "    • {} {} — {} ({} ago)",
@@ -275,7 +328,10 @@ fn print_iteration_summary(state: &IterationState) {
         }
 
         // 405-410 new engines
-        println!("  Agent evolution (405): {}", plan.agent_evolution_events.len());
+        println!(
+            "  Agent evolution (405): {}",
+            plan.agent_evolution_events.len()
+        );
         for ev in plan.agent_evolution_events.iter().take(3) {
             println!(
                 "    • {} {} → {} (fitness {:.2}→{:.2})",
@@ -287,13 +343,22 @@ fn print_iteration_summary(state: &IterationState) {
             );
         }
 
-        println!("  Multi-domain outputs (406): {}", plan.multi_domain_outputs.len());
+        println!(
+            "  Multi-domain outputs (406): {}",
+            plan.multi_domain_outputs.len()
+        );
         for d in plan.multi_domain_outputs.iter().take(2) {
             println!("    • {}: {} proposals", d.domain, d.proposals.len());
         }
 
-        println!("  Governance (407): {} decisions/blocks", plan.governance_decisions.len());
-        println!("  Ethics checks (408): {} issues flagged", plan.ethics_checks.len());
+        println!(
+            "  Governance (407): {} decisions/blocks",
+            plan.governance_decisions.len()
+        );
+        println!(
+            "  Ethics checks (408): {} issues flagged",
+            plan.ethics_checks.len()
+        );
         println!("  Meta-plans (409): {}", plan.meta_plans.len());
         if let Some(eval) = &plan.meta_evaluation {
             println!(
@@ -303,22 +368,27 @@ fn print_iteration_summary(state: &IterationState) {
         }
 
         // === Harness-of-Harness (HOH) inner orchestration (361.7 + 361.8) ===
-        println!("  Orchestration results (HOH inner harness): {}", plan.orchestration_results.len());
+        println!(
+            "  Orchestration results (HOH inner harness): {}",
+            plan.orchestration_results.len()
+        );
         for res in plan.orchestration_results.iter().take(2) {
-            let sim_pred = res.simulation_prediction
+            let sim_pred = res
+                .simulation_prediction
                 .as_ref()
                 .map(|s| format!("{:.2}", s.predicted_success_rate))
                 .unwrap_or_else(|| "n/a".to_string());
             println!(
                 "    • agents={:?} success≈{:.2} (sim={})",
-                res.chosen_agents,
-                res.success_estimate,
-                sim_pred
+                res.chosen_agents, res.success_estimate, sim_pred
             );
         }
 
         // 361.9 Long-Term Strategy (cross-iteration strategic direction)
-        println!("  Long-term strategies (361.9): {}", plan.long_term_strategies.len());
+        println!(
+            "  Long-term strategies (361.9): {}",
+            plan.long_term_strategies.len()
+        );
         for strat in plan.long_term_strategies.iter().take(3) {
             println!(
                 "    • {} (prio {:.2} | horizon {} iter | status {:?})",

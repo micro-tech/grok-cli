@@ -10,10 +10,19 @@ use serde::{Deserialize, Serialize};
 pub enum LLMBackend {
     /// Use whatever the global default is.
     Default,
-    Planning { model: String },
-    Execution { model: String },
-    Evaluation { model: String },
-    Custom { model: String, endpoint: Option<String> },
+    Planning {
+        model: String,
+    },
+    Execution {
+        model: String,
+    },
+    Evaluation {
+        model: String,
+    },
+    Custom {
+        model: String,
+        endpoint: Option<String>,
+    },
 }
 
 impl LLMBackend {
@@ -70,13 +79,16 @@ impl BackendConfig {
         let evaluation = std::env::var("HOH_EVALUATION_MODEL")
             .map(|m| LLMBackend::Evaluation { model: m })
             .unwrap_or(LLMBackend::Default);
-        Self { planning, execution, evaluation }
+        Self {
+            planning,
+            execution,
+            evaluation,
+        }
     }
 
     /// Save config to a JSON file (e.g. `.grok/hoh/backend_config.json`).
     pub fn save(&self, path: &std::path::Path) -> std::io::Result<()> {
-        let json = serde_json::to_string_pretty(self)
-            .map_err(std::io::Error::other)?;
+        let json = serde_json::to_string_pretty(self).map_err(std::io::Error::other)?;
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
@@ -137,7 +149,9 @@ mod tests {
     #[test]
     fn test_custom_model_overrides_default() {
         let cfg = BackendConfig {
-            planning: LLMBackend::Planning { model: "my-model".to_string() },
+            planning: LLMBackend::Planning {
+                model: "my-model".to_string(),
+            },
             ..BackendConfig::default_config()
         };
         assert_eq!(get_model_for_phase(&cfg, "planning"), "my-model");

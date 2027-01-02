@@ -1,8 +1,8 @@
 //! HOH Multi-Agent Patch Arbitration (Task 361.38)
 
-use crate::hoh::state::PatchSet;
-use crate::hoh::patch_risk::score_risk;
 use crate::hoh::patch_quality::score_patch;
+use crate::hoh::patch_risk::score_risk;
+use crate::hoh::state::PatchSet;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -16,7 +16,9 @@ pub struct ArbitrationDecision {
 /// Arbitrate between competing patches for the same files.
 /// Returns the best patch to apply and rejects the rest.
 pub fn arbitrate(competing: &[PatchSet]) -> Option<ArbitrationDecision> {
-    if competing.is_empty() { return None; }
+    if competing.is_empty() {
+        return None;
+    }
     if competing.len() == 1 {
         return Some(ArbitrationDecision {
             winner_id: competing[0].id.clone(),
@@ -27,12 +29,15 @@ pub fn arbitrate(competing: &[PatchSet]) -> Option<ArbitrationDecision> {
     }
 
     // Score each patch: quality bonus, risk penalty
-    let mut scored: Vec<(&PatchSet, f32)> = competing.iter().map(|p| {
-        let quality = score_patch(p).score;
-        let risk = score_risk(p).risk_score;
-        let composite = quality * 0.7 + (1.0 - risk) * 0.3;
-        (p, composite)
-    }).collect();
+    let mut scored: Vec<(&PatchSet, f32)> = competing
+        .iter()
+        .map(|p| {
+            let quality = score_patch(p).score;
+            let risk = score_risk(p).risk_score;
+            let composite = quality * 0.7 + (1.0 - risk) * 0.3;
+            (p, composite)
+        })
+        .collect();
 
     // Sort best-first
     scored.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
@@ -42,7 +47,9 @@ pub fn arbitrate(competing: &[PatchSet]) -> Option<ArbitrationDecision> {
 
     let reasoning = format!(
         "Selected '{}' (score={:.2}) over {} competitor(s). Ranked by quality×0.7 + safety×0.3.",
-        winner.id, winner_score, rejected.len()
+        winner.id,
+        winner_score,
+        rejected.len()
     );
 
     Some(ArbitrationDecision {
@@ -67,12 +74,16 @@ pub fn arbitrate_conflicts(patches: Vec<PatchSet>) -> Vec<PatchSet> {
     }
 
     // For each group, keep winner
-    groups.into_values().filter_map(|group| {
-        if group.len() == 1 { return Some(group.into_iter().next().unwrap()); }
-        arbitrate(&group).and_then(|decision| {
-            group.into_iter().find(|p| p.id == decision.winner_id)
+    groups
+        .into_values()
+        .filter_map(|group| {
+            if group.len() == 1 {
+                return Some(group.into_iter().next().unwrap());
+            }
+            arbitrate(&group)
+                .and_then(|decision| group.into_iter().find(|p| p.id == decision.winner_id))
         })
-    }).collect()
+        .collect()
 }
 
 #[cfg(test)]
@@ -84,8 +95,12 @@ mod tests {
             id: id.to_string(),
             files_changed: files.into_iter().map(String::from).collect(),
             diff_summary: quality_hint.to_string(),
-            source: "test".to_string(), timestamp: 0,
-            intended_content: Some(format!("/// doc\nfn foo() {{}}\n#[test] fn test_foo() {{ assert!(true); }} {}", quality_hint)),
+            source: "test".to_string(),
+            timestamp: 0,
+            intended_content: Some(format!(
+                "/// doc\nfn foo() {{}}\n#[test] fn test_foo() {{ assert!(true); }} {}",
+                quality_hint
+            )),
         }
     }
 

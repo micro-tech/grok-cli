@@ -22,20 +22,23 @@ pub fn estimate_progress(task: &Task) -> ProgressEstimate {
         (pct, format!("{}/{} subtasks done", done, total_subtasks))
     } else {
         match task.status.as_str() {
-            "done"        => (100, "task marked done".to_string()),
-            "in_progress" => (40,  "task in_progress, no subtasks".to_string()),
-            "pending"     => (0,   "task not started".to_string()),
-            _             => (0,   format!("unknown status: {}", task.status)),
+            "done" => (100, "task marked done".to_string()),
+            "in_progress" => (40, "task in_progress, no subtasks".to_string()),
+            "pending" => (0, "task not started".to_string()),
+            _ => (0, format!("unknown status: {}", task.status)),
         }
     };
 
     // Rough effort estimate: assume each subtask = 0.5 days, else 2 days flat
     let remaining = if total_subtasks > 0 {
-        let remaining_subtasks = total_subtasks.saturating_sub(
-            task.subtasks.iter().filter(|s| s.status == "done").count()
-        );
+        let remaining_subtasks = total_subtasks
+            .saturating_sub(task.subtasks.iter().filter(|s| s.status == "done").count());
         remaining_subtasks as f32 * 0.5
-    } else if task.status == "pending" { 2.0 } else { 1.0 };
+    } else if task.status == "pending" {
+        2.0
+    } else {
+        1.0
+    };
 
     ProgressEstimate {
         task_id: task.id,
@@ -55,20 +58,40 @@ mod tests {
     use super::*;
 
     fn subtask(status: &str) -> Task {
-        Task { id: 0, status: status.to_string(), title: String::new(), ..Default::default() }
+        Task {
+            id: 0,
+            status: status.to_string(),
+            title: String::new(),
+            ..Default::default()
+        }
     }
 
     #[test]
     fn test_half_subtasks_done_is_50_percent() {
-        let mut t = Task { id: 1, status: "in_progress".to_string(), title: String::new(), ..Default::default() };
-        t.subtasks = vec![subtask("done"), subtask("done"), subtask("pending"), subtask("pending")];
+        let mut t = Task {
+            id: 1,
+            status: "in_progress".to_string(),
+            title: String::new(),
+            ..Default::default()
+        };
+        t.subtasks = vec![
+            subtask("done"),
+            subtask("done"),
+            subtask("pending"),
+            subtask("pending"),
+        ];
         let e = estimate_progress(&t);
         assert_eq!(e.percent_complete, 50);
     }
 
     #[test]
     fn test_pending_no_subtasks_is_zero() {
-        let t = Task { id: 2, status: "pending".to_string(), title: String::new(), ..Default::default() };
+        let t = Task {
+            id: 2,
+            status: "pending".to_string(),
+            title: String::new(),
+            ..Default::default()
+        };
         let e = estimate_progress(&t);
         assert_eq!(e.percent_complete, 0);
     }

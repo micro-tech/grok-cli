@@ -37,9 +37,7 @@ pub fn analyze_impact(tasks: &[Task]) -> Vec<ImpactReport> {
         .map(|t| {
             let direct = rdeps.get(&t.id).map(|s| s.len()).unwrap_or(0);
             let transitive = transitive_count(t.id, &rdeps, &all_ids);
-            let score = (direct as f32 * 0.4 + transitive as f32 * 0.6)
-                .min(50.0)
-                / 50.0;
+            let score = (direct as f32 * 0.4 + transitive as f32 * 0.6).min(50.0) / 50.0;
             let rationale = format!(
                 "Completing task {} directly unblocks {} task(s) and transitively unblocks {}.",
                 t.id, direct, transitive
@@ -87,7 +85,11 @@ fn transitive_count(
 /// Return top-N highest-impact tasks.
 pub fn top_impact(tasks: &[Task], n: usize) -> Vec<ImpactReport> {
     let mut reports = analyze_impact(tasks);
-    reports.sort_by(|a, b| b.impact_score.partial_cmp(&a.impact_score).unwrap_or(std::cmp::Ordering::Equal));
+    reports.sort_by(|a, b| {
+        b.impact_score
+            .partial_cmp(&a.impact_score)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     reports.truncate(n);
     reports
 }
@@ -97,8 +99,13 @@ mod tests {
     use super::*;
 
     fn t(id: u64, deps: Vec<u64>) -> Task {
-        Task { id, dependencies: deps, title: format!("Task {}", id),
-               status: "pending".to_string(), ..Default::default() }
+        Task {
+            id,
+            dependencies: deps,
+            title: format!("Task {}", id),
+            status: "pending".to_string(),
+            ..Default::default()
+        }
     }
 
     #[test]

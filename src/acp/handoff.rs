@@ -70,7 +70,11 @@ impl HandoffAnalysis {
             let from_l = e.from.to_lowercase();
             let to_l = e.to.to_lowercase();
 
-            if from_l.contains("role") || to_l.contains("role") || from_l == "planner" || to_l == "planner" {
+            if from_l.contains("role")
+                || to_l.contains("role")
+                || from_l == "planner"
+                || to_l == "planner"
+            {
                 role_switches += 1;
             }
             if from_l.starts_with("agent-") || to_l.starts_with("agent-") {
@@ -79,9 +83,12 @@ impl HandoffAnalysis {
         }
 
         // Very naive most-common pair
-        let mut pair_counts: std::collections::HashMap<(String, String), usize> = std::collections::HashMap::new();
+        let mut pair_counts: std::collections::HashMap<(String, String), usize> =
+            std::collections::HashMap::new();
         for e in events {
-            *pair_counts.entry((e.from.clone(), e.to.clone())).or_insert(0) += 1;
+            *pair_counts
+                .entry((e.from.clone(), e.to.clone()))
+                .or_insert(0) += 1;
         }
 
         let most_common_from_to = pair_counts
@@ -113,7 +120,9 @@ impl HandoffAnalysis {
             s.push_str(&format!(" | most common: {} → {} ({}×)", f, t, c));
         }
         if self.empty_context_count > 0 {
-            s.push_str("  ⚠️  Some handoffs carried no context summary — risk of lost information.");
+            s.push_str(
+                "  ⚠️  Some handoffs carried no context summary — risk of lost information.",
+            );
         }
         s
     }

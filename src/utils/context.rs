@@ -74,7 +74,9 @@ fn find_project_root<P: AsRef<Path>>(start_dir: P) -> Result<PathBuf> {
             || current_dir.join("package.json").exists();
 
         let is_home = if let Some(ref home) = home_dir {
-            let norm_current = current_dir.canonicalize().unwrap_or_else(|_| current_dir.clone());
+            let norm_current = current_dir
+                .canonicalize()
+                .unwrap_or_else(|_| current_dir.clone());
             let norm_home = home.canonicalize().unwrap_or_else(|_| home.clone());
             norm_current == norm_home
         } else {
@@ -396,10 +398,7 @@ pub fn get_context_file_path<P: AsRef<Path>>(start_dir: P) -> Option<PathBuf> {
 
     // Check project directory — but never treat the home directory (or anything
     // under legacy ~/.grok) as a project for context purposes.
-    if project_root.exists()
-        && project_root.is_dir()
-        && !is_legacy_grok_path(&project_root)
-    {
+    if project_root.exists() && project_root.is_dir() && !is_legacy_grok_path(&project_root) {
         for file_name in CONTEXT_FILE_NAMES {
             let file_path = project_root.join(file_name);
             if file_path.exists() && file_path.is_file() {

@@ -49,16 +49,36 @@ pub struct MemoryConfig {
     pub promote_min_tokens: usize,
 }
 
-fn default_true() -> bool { true }
-fn default_max_total_tokens() -> usize { 6000 }
-fn default_plan_max() -> usize { 800 }
-fn default_working_max() -> usize { 1200 }
-fn default_context_max() -> usize { 1500 }
-fn default_errors_max() -> usize { 600 }
-fn default_indexed_max() -> usize { 400 }
-fn default_indexed_slots() -> usize { 6 }
-fn default_compaction_ratio() -> f32 { 0.75 }
-fn default_promote_min_tokens() -> usize { 80 }
+fn default_true() -> bool {
+    true
+}
+fn default_max_total_tokens() -> usize {
+    6000
+}
+fn default_plan_max() -> usize {
+    800
+}
+fn default_working_max() -> usize {
+    1200
+}
+fn default_context_max() -> usize {
+    1500
+}
+fn default_errors_max() -> usize {
+    600
+}
+fn default_indexed_max() -> usize {
+    400
+}
+fn default_indexed_slots() -> usize {
+    6
+}
+fn default_compaction_ratio() -> f32 {
+    0.75
+}
+fn default_promote_min_tokens() -> usize {
+    80
+}
 
 impl Default for MemoryConfig {
     fn default() -> Self {

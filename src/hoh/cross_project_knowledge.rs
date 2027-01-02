@@ -130,7 +130,12 @@ impl CrossProjectKnowledgeTransfer {
 
         // Patterns coming from the creativity engine
         for idea in creative_ideas.iter().filter(|i| i.overall_score > 0.65) {
-            if idea.tags.iter().any(|t| t.contains("creative") || t.contains("novel")) || goal_text.contains("creative") {
+            if idea
+                .tags
+                .iter()
+                .any(|t| t.contains("creative") || t.contains("novel"))
+                || goal_text.contains("creative")
+            {
                 patterns.push(TransferablePattern {
                     id: format!("xproj-idea-{}", uuid::Uuid::new_v4()),
                     title: format!("Creative Idea: {}", idea.title),
@@ -147,7 +152,10 @@ impl CrossProjectKnowledgeTransfer {
 
         // Refactoring heuristics that worked well
         for action in refactoring_actions.iter().take(2) {
-            if action.to_lowercase().contains("extract") || action.to_lowercase().contains("split") || action.to_lowercase().contains("trait") {
+            if action.to_lowercase().contains("extract")
+                || action.to_lowercase().contains("split")
+                || action.to_lowercase().contains("trait")
+            {
                 patterns.push(TransferablePattern {
                     id: format!("xproj-refactor-{}", uuid::Uuid::new_v4()),
                     title: "High-Confidence Small Refactoring Heuristic".to_string(),
@@ -163,7 +171,10 @@ impl CrossProjectKnowledgeTransfer {
         }
 
         // General multi-agent / specialization signal
-        if goal_text.contains("agent") || goal_text.contains("multi") || goal_text.contains("specializ") {
+        if goal_text.contains("agent")
+            || goal_text.contains("multi")
+            || goal_text.contains("specializ")
+        {
             patterns.push(TransferablePattern {
                 id: format!("xproj-agent-{}", uuid::Uuid::new_v4()),
                 title: "Specialized Agent Profiles + Orchestration".to_string(),
@@ -207,7 +218,8 @@ impl CrossProjectKnowledgeTransfer {
             // Boost highly portable patterns
             relevance += pattern.portability_score * 0.3;
 
-            if relevance > 0.25 {  // lowered threshold; simple heuristics often start low
+            if relevance > 0.25 {
+                // lowered threshold; simple heuristics often start low
                 transfers.push(CrossProjectTransfer {
                     id: format!("xfer-{}", uuid::Uuid::new_v4()),
                     pattern_id: pattern.id.clone(),
@@ -294,7 +306,11 @@ mod tests {
 
         let patterns = engine.extract_transferable_patterns(&goals, &[], &[], &ideas, &[]);
         assert!(!patterns.is_empty());
-        assert!(patterns.iter().any(|p| p.pattern_type == PatternType::AgentBehavior));
+        assert!(
+            patterns
+                .iter()
+                .any(|p| p.pattern_type == PatternType::AgentBehavior)
+        );
     }
 
     #[test]
@@ -309,12 +325,16 @@ mod tests {
             evidence: vec![],
             portability_score: 0.9,
             suggested_application: "...".into(),
-            tags: vec!["self-refinement".into(), "meta".into()],  // matches goal text
+            tags: vec!["self-refinement".into(), "meta".into()], // matches goal text
         }];
 
         let goals = vec!["Add self-refinement to HOH".to_string()];
         let transfers = engine.find_applicable_transfers(&incoming, &goals);
         assert!(!transfers.is_empty());
-        assert!(transfers[0].confidence > 0.5, "expected reasonable confidence, got {:?}", transfers);
+        assert!(
+            transfers[0].confidence > 0.5,
+            "expected reasonable confidence, got {:?}",
+            transfers
+        );
     }
 }

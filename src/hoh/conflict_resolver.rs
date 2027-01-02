@@ -77,11 +77,9 @@ pub fn detect_conflicts(patches: &[PatchSet]) -> Vec<PatchConflict> {
 pub fn resolve_conflict(conflict: &PatchConflict, _iteration: u64) -> ResolutionStrategy {
     match &conflict.conflict_type {
         ConflictType::SameFileModified => ResolutionStrategy::KeepLast,
-        ConflictType::DependencyConflict => {
-            ResolutionStrategy::EscalateToHuman(
-                "Dependency conflict requires human review".to_string(),
-            )
-        }
+        ConflictType::DependencyConflict => ResolutionStrategy::EscalateToHuman(
+            "Dependency conflict requires human review".to_string(),
+        ),
         ConflictType::SemanticConflict(_) => ResolutionStrategy::Merge,
         ConflictType::None => ResolutionStrategy::KeepFirst,
     }
@@ -172,7 +170,11 @@ mod tests {
         ];
         let conflicts = detect_conflicts(&patches);
         assert_eq!(conflicts.len(), 1);
-        assert!(conflicts[0].affected_files.contains(&"src/b.rs".to_string()));
+        assert!(
+            conflicts[0]
+                .affected_files
+                .contains(&"src/b.rs".to_string())
+        );
     }
 
     #[test]

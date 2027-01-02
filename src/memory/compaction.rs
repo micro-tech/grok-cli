@@ -147,12 +147,7 @@ fn keep_most_recent_errors(text: &str, keep_last: usize) -> String {
         return text.to_string();
     }
 
-    let kept: Vec<&str> = blocks
-        .into_iter()
-        .rev()
-        .take(keep_last)
-        .rev()
-        .collect();
+    let kept: Vec<&str> = blocks.into_iter().rev().take(keep_last).rev().collect();
 
     kept.join("\n\n")
 }
@@ -166,11 +161,11 @@ fn strip_verbose_sections(text: &str) -> String {
         let t = line.trim();
 
         // Start of stack trace / panic
-        if !in_stack && (
-            line.contains("panicked at") ||
-            line.contains("thread '") ||
-            line.trim_start().starts_with("stack backtrace:")
-        ) {
+        if !in_stack
+            && (line.contains("panicked at")
+                || line.contains("thread '")
+                || line.trim_start().starts_with("stack backtrace:"))
+        {
             in_stack = true;
             result.push("[stack trace summarized]".to_string());
             continue;
@@ -232,7 +227,10 @@ fn deduplicate_code_blocks(text: &str) -> String {
             let key = normalize_for_dedup(&block);
 
             if block.len() > 80 && seen_blocks.contains_key(&key) {
-                output.push(format!("[see repeated code block from earlier in {}]", seen_blocks[&key]));
+                output.push(format!(
+                    "[see repeated code block from earlier in {}]",
+                    seen_blocks[&key]
+                ));
                 i = block_end;
                 continue;
             } else if block.len() > 80 {
@@ -266,7 +264,11 @@ fn bulletize_paragraphs(text: &str) -> String {
         }
 
         // Only bulletize if it looks like prose (not code)
-        if trimmed.contains("```") || trimmed.lines().any(|l| l.starts_with("    ") || l.starts_with("\t")) {
+        if trimmed.contains("```")
+            || trimmed
+                .lines()
+                .any(|l| l.starts_with("    ") || l.starts_with("\t"))
+        {
             result.push_str(trimmed);
             result.push_str("\n\n");
             continue;

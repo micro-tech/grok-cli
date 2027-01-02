@@ -47,11 +47,11 @@ impl Default for StatusBarState {
 /// These are designed to look like small "shoulder + head" figures.
 pub fn icon_for_agent_role(role: &str) -> &'static str {
     match role.to_lowercase().as_str() {
-        "planner" | "plan" | "architect" => "🗺️",   // map / planning
+        "planner" | "plan" | "architect" => "🗺️", // map / planning
         "coder" | "code" | "dev" | "programmer" => "💻", // coding
         "researcher" | "research" | "explorer" | "search" => "🔎", // research
-        "verifier" | "tester" => "✅",   // strict validation / test runner
-        "reviewer" => "👀",              // code review (distinct from verifier)
+        "verifier" | "tester" => "✅",            // strict validation / test runner
+        "reviewer" => "👀",                       // code review (distinct from verifier)
         "writer" | "docs" => "📝",
         "debugger" | "fixer" => "🐛",
         _ => "🧑", // generic person (shoulder + head feel)
@@ -85,11 +85,11 @@ pub fn format_context_graph(current: usize, max: usize, compress_at: usize) -> S
 
     for i in 0..WIDTH {
         if i < used_chars {
-            bar.push('█');           // used (solid block)
+            bar.push('█'); // used (solid block)
         } else if i == comp_pos {
-            bar.push('|');           // compress point
+            bar.push('|'); // compress point
         } else {
-            bar.push('░');           // free
+            bar.push('░'); // free
         }
     }
 

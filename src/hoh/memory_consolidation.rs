@@ -18,9 +18,11 @@ pub fn consolidate(memory: &mut HOHMemory) -> ConsolidationReport {
 
     // Step 1: Merge entries with the same key (keep highest importance)
     let mut merged = 0usize;
-    let mut key_best: std::collections::HashMap<String, MemoryEntry> = std::collections::HashMap::new();
+    let mut key_best: std::collections::HashMap<String, MemoryEntry> =
+        std::collections::HashMap::new();
     for entry in memory.entries.drain(..) {
-        key_best.entry(entry.key.clone())
+        key_best
+            .entry(entry.key.clone())
             .and_modify(|existing| {
                 if entry.importance > existing.importance {
                     *existing = entry.clone();
@@ -52,21 +54,40 @@ pub fn consolidate(memory: &mut HOHMemory) -> ConsolidationReport {
     let min_keep = 100usize;
     let pruned = if memory.entries.len() > min_keep {
         let cutoff = memory.entries.len() - min_keep;
-        memory.entries.sort_by(|a, b| a.importance.partial_cmp(&b.importance).unwrap_or(std::cmp::Ordering::Equal));
-        let mut low_importance: Vec<_> = memory.entries.drain(..cutoff.min(memory.entries.len())).collect();
+        memory.entries.sort_by(|a, b| {
+            a.importance
+                .partial_cmp(&b.importance)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+        let mut low_importance: Vec<_> = memory
+            .entries
+            .drain(..cutoff.min(memory.entries.len()))
+            .collect();
         let pruned = low_importance.iter().filter(|e| e.importance < 0.3).count();
         memory.entries.append(&mut low_importance);
         pruned
-    } else { 0 };
+    } else {
+        0
+    };
 
     let after = memory.entries.len();
 
     tracing::info!(
-        before, after, merged, promoted, pruned,
+        before,
+        after,
+        merged,
+        promoted,
+        pruned,
         "[HOH MemoryConsolidation] consolidation complete"
     );
 
-    ConsolidationReport { entries_before: before, entries_after: after, merged_count: merged, promoted_count: promoted, pruned_count: pruned }
+    ConsolidationReport {
+        entries_before: before,
+        entries_after: after,
+        merged_count: merged,
+        promoted_count: promoted,
+        pruned_count: pruned,
+    }
 }
 
 /// Save consolidated memory back to disk.
@@ -97,7 +118,12 @@ mod tests {
     fn test_consolidation_preserves_high_importance() {
         let mut mem = HOHMemory::new(PathBuf::from("/tmp/hoh_consol_test2"));
         for i in 0..50u64 {
-            mem.remember(i, &format!("key_{}", i), "value", if i < 10 { 0.95 } else { 0.1 });
+            mem.remember(
+                i,
+                &format!("key_{}", i),
+                "value",
+                if i < 10 { 0.95 } else { 0.1 },
+            );
         }
         consolidate(&mut mem);
         // High importance entries should survive

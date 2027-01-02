@@ -8,18 +8,18 @@
 //! - Separated concerns: API call, tool execution, permission, emission
 //! - Easier to test individual phases
 
-use crate::acp::context_trim::{
-    estimate_tokens, model_context_budget, trim_to_token_budget,
+use crate::acp::context_trim::{estimate_tokens, model_context_budget, trim_to_token_budget};
+use crate::acp::protocol::{
+    SessionUpdate, ToolCall as ProtocolToolCall, ToolCallStatus, ToolCallUpdate,
 };
-use crate::acp::protocol::{SessionUpdate, ToolCall as ProtocolToolCall, ToolCallStatus, ToolCallUpdate};
-use crate::acp::{PermissionBridge, GrokAcpAgent};
 use crate::acp::status_bar::StatusBarState;
+use crate::acp::{GrokAcpAgent, PermissionBridge};
 use crate::content_to_string;
 use crate::context::prompt_builder::build_prompt_with_delta;
 use crate::context::tool_optimizer::compress_schema;
 use crate::tools;
 use anyhow::{Result, anyhow};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::sync::Arc;
 use tokio::sync::oneshot;
 use tracing::{info, warn};
@@ -152,7 +152,10 @@ impl ChatTurn {
 
             let current_loop = self.next_loop();
             if current_loop == (self.max_loops as f32 * 0.8) as u32 {
-                warn!("Tool loop approaching limit: {}/{}", current_loop, self.max_loops);
+                warn!(
+                    "Tool loop approaching limit: {}/{}",
+                    current_loop, self.max_loops
+                );
             }
 
             let loop_start = std::time::Instant::now();
@@ -178,13 +181,8 @@ impl ChatTurn {
                 .collect();
             let keep_refs: Vec<&str> = keep_names.iter().map(String::as_str).collect();
 
-            let (delta, optimized_tools) = build_prompt_with_delta(
-                None,
-                "",
-                false,
-                self.tool_defs.clone(),
-                &keep_refs,
-            );
+            let (delta, optimized_tools) =
+                build_prompt_with_delta(None, "", false, self.tool_defs.clone(), &keep_refs);
             let mut tools_for_call = optimized_tools;
 
             for schema in &mut tools_for_call {
@@ -197,7 +195,10 @@ impl ChatTurn {
             let full_len = crate::tools::registry::get_full_tool_definitions().len();
             info!(
                 "🛠️  Tool schemas this turn: core={} | active={} | full_registry={} | delta={}",
-                core_len, active_len, full_len, delta.description()
+                core_len,
+                active_len,
+                full_len,
+                delta.description()
             );
 
             self.tool_defs = tools_for_call.clone();
@@ -210,7 +211,7 @@ impl ChatTurn {
                     &self.messages,
                     &self.model,
                     &self.thinking_mode,
-                    true,   // is_generating = true → ⏳ busy spinner
+                    true, // is_generating = true → ⏳ busy spinner
                 );
             }
 
@@ -227,7 +228,9 @@ impl ChatTurn {
                         // We keep only one active memory block to avoid duplication.
                         if let Some(existing_idx) = self.messages.iter().position(|m| {
                             m.get("role") == Some(&json!("system"))
-                                && m.get("content").and_then(|c| c.as_str()).is_some_and(|s| s.contains("## Memory Slots"))
+                                && m.get("content")
+                                    .and_then(|c| c.as_str())
+                                    .is_some_and(|s| s.contains("## Memory Slots"))
                         }) {
                             self.messages.remove(existing_idx);
                         }
@@ -265,7 +268,13 @@ impl ChatTurn {
                             )
                         });
                         // Insert right after the first system message (if any) so it is prominent but after persona.
-                        let insert_pos = if self.messages.first().and_then(|m| m.get("role")).and_then(|r| r.as_str()) == Some("system") {
+                        let insert_pos = if self
+                            .messages
+                            .first()
+                            .and_then(|m| m.get("role"))
+                            .and_then(|r| r.as_str())
+                            == Some("system")
+                        {
                             1
                         } else {
                             0
@@ -276,8 +285,7 @@ impl ChatTurn {
             }
 
             // Use extracted retrying API caller (Task 280.2)
-            let response_with_finish =
-                perform_api_call_with_retries(agent, self).await?;
+            let response_with_finish = perform_api_call_with_retries(agent, self).await?;
 
             // Task 463: feed the *real* API-reported token counts into the
             // per-session ContextBudget (delta-prompting thresholds and spend
@@ -305,20 +313,21 @@ impl ChatTurn {
             // Only for immediate one-shot UI emission, then dropped.
             use crate::cot_guard::{clean_and_assert_no_cot, debug_assert_no_cot_in_messages};
 
-            let clean_msg_for_history = clean_and_assert_no_cot(
-                serde_json::to_value(&response_msg)?
-            );
+            let clean_msg_for_history =
+                clean_and_assert_no_cot(serde_json::to_value(&response_msg)?);
 
             // Emit thinking if present (Task 280.4) — display only, not in history
             // Respect per-session /cot override (falls back to global config.acp.stream_thinking)
             let stream_thinking = agent.should_stream_thinking(session_id).await;
             if let Some(ref tc) = thinking_content
                 && stream_thinking
-                    && let Some(sender) = event_sender
-                {
-                    let blk = crate::acp::protocol::ThinkingBlockUpdate::new(tc, false);
-                    let _ = sender.send(crate::acp::protocol::SessionUpdate::ThinkingBlockUpdate(blk));
-                }
+                && let Some(sender) = event_sender
+            {
+                let blk = crate::acp::protocol::ThinkingBlockUpdate::new(tc, false);
+                let _ = sender.send(crate::acp::protocol::SessionUpdate::ThinkingBlockUpdate(
+                    blk,
+                ));
+            }
 
             // Push ONLY the clean message (no CoT) into the history that will be sent to the model
             // The debug_assert inside clean_and_assert_no_cot will panic in dev builds if CoT leaked.
@@ -336,22 +345,22 @@ impl ChatTurn {
             let response_text = content_to_string(response_msg.content.as_ref());
 
             if !has_tool_calls {
-                info!(
-                    "✨ Chat completion finished ({} loops)",
-                    current_loop
-                );
+                info!("✨ Chat completion finished ({} loops)", current_loop);
 
                 // Final response construction: thinking_content is used ONLY for display.
                 // It is deliberately NOT appended to any persistent messages or context.
                 let final_response = if let Some(tc) = thinking_content {
                     let stream_thinking = agent.should_stream_thinking(session_id).await;
-                    if stream_thinking
-                        && let Some(sender) = event_sender
-                    {
+                    if stream_thinking && let Some(sender) = event_sender {
                         let blk = crate::acp::protocol::ThinkingBlockUpdate::new(&tc, true);
-                        let _ = sender.send(crate::acp::protocol::SessionUpdate::ThinkingBlockUpdate(blk));
+                        let _ = sender.send(
+                            crate::acp::protocol::SessionUpdate::ThinkingBlockUpdate(blk),
+                        );
                     }
-                    format!("<details><summary>🧠 Thinking…</summary>\n\n{}\n\n</details>\n\n{}", tc, response_text)
+                    format!(
+                        "<details><summary>🧠 Thinking…</summary>\n\n{}\n\n</details>\n\n{}",
+                        tc, response_text
+                    )
                 } else {
                     response_text
                 };
@@ -397,7 +406,14 @@ impl ChatTurn {
                     }
                 }
                 if let Some(sender) = event_sender {
-                    emit_context_and_status(agent, sender, &self.messages, &self.model, &self.thinking_mode, false);
+                    emit_context_and_status(
+                        agent,
+                        sender,
+                        &self.messages,
+                        &self.model,
+                        &self.thinking_mode,
+                        false,
+                    );
                 }
                 return Ok(response_text);
             };
@@ -408,7 +424,8 @@ impl ChatTurn {
             // Only add while the agent is actually running. We will remove it after the tool batch.
             for tc in tool_calls {
                 let fname = &tc.function.name;
-                if fname == "spawn_agent" || fname == "fork_agent" || fname == "delegate_plan_step" {
+                if fname == "spawn_agent" || fname == "fork_agent" || fname == "delegate_plan_step"
+                {
                     if let Ok(args) = serde_json::from_str::<Value>(&tc.function.arguments) {
                         let role = infer_sub_agent_role(&args);
                         {
@@ -477,7 +494,14 @@ impl ChatTurn {
             if finish_reason == Some("stop") || finish_reason == Some("end_turn") {
                 info!("✅ Model flagged stop after tools — returning");
                 if let Some(sender) = event_sender {
-                    emit_context_and_status(agent, sender, &self.messages, &self.model, &self.thinking_mode, false);
+                    emit_context_and_status(
+                        agent,
+                        sender,
+                        &self.messages,
+                        &self.model,
+                        &self.thinking_mode,
+                        false,
+                    );
                 }
                 {
                     let mut sessions = agent.sessions.write().await;
@@ -572,7 +596,10 @@ pub async fn perform_api_call_with_retries(
                     continue;
                 } else {
                     let tip = if lower.contains("timeout") {
-                        format!("\n(real timeout={}s; grok_api bug reports '30s')", agent.config.timeout_secs)
+                        format!(
+                            "\n(real timeout={}s; grok_api bug reports '30s')",
+                            agent.config.timeout_secs
+                        )
                     } else {
                         String::new()
                     };
@@ -628,10 +655,7 @@ fn unlock_tools_from_search(args: &Value, turn: &mut ChatTurn) -> usize {
         }
     }
     if added > 0 {
-        info!(
-            "🔓 Unlocked {} tool(s) via tool_search '{}'",
-            added, query
-        );
+        info!("🔓 Unlocked {} tool(s) via tool_search '{}'", added, query);
     }
     added
 }
@@ -696,11 +720,12 @@ pub async fn process_tool_calls(
         {
             let hooks = agent.get_hook_manager().read().await;
             if !hooks.execute_before_tool(function_name, &args)? {
-                turn.messages.push(crate::utils::messages::tool_result_capped(
-                    &tool_call.id,
-                    "Tool execution blocked by hook.",
-                    max_tool_chars,
-                ));
+                turn.messages
+                    .push(crate::utils::messages::tool_result_capped(
+                        &tool_call.id,
+                        "Tool execution blocked by hook.",
+                        max_tool_chars,
+                    ));
                 continue;
             }
         }
@@ -710,43 +735,42 @@ pub async fn process_tool_calls(
             && !local_always_allow.contains(function_name.as_str())
             && !turn.newly_always_allowed.contains(function_name);
 
-        if needs_permission
-            && let Some(bridge) = permission_bridge {
-                let req_id = uuid::Uuid::new_v4().to_string();
-                let params = crate::acp::protocol::RequestPermissionParams::new(
-                    session_id.clone(),
-                    tool_call.id.clone(),
-                    Some(format!("Run {}", function_name)),
-                    Some(crate::acp::protocol::ToolKind::Execute),
-                );
+        if needs_permission && let Some(bridge) = permission_bridge {
+            let req_id = uuid::Uuid::new_v4().to_string();
+            let params = crate::acp::protocol::RequestPermissionParams::new(
+                session_id.clone(),
+                tool_call.id.clone(),
+                Some(format!("Run {}", function_name)),
+                Some(crate::acp::protocol::ToolKind::Execute),
+            );
 
-                let (tx, rx) = oneshot::channel();
-                if bridge.outbound.send((req_id, params, tx)).is_ok() {
-                    let timeout = std::time::Duration::from_secs(agent.config.acp.permission_timeout_secs);
-                    match tokio::time::timeout(timeout, rx).await {
-                        Ok(Ok(outcome)) => {
-                            if outcome.is_cancelled() {
-                                turn.messages.push(
-                                    crate::utils::messages::tool_result_capped(
-                                        &tool_call.id,
-                                        "User rejected the tool execution.",
-                                        max_tool_chars,
-                                    ),
-                                );
-                                continue;
-                            }
-                            if outcome.is_always_allow() {
-                                turn.newly_always_allowed.push(function_name.clone());
-                            }
+            let (tx, rx) = oneshot::channel();
+            if bridge.outbound.send((req_id, params, tx)).is_ok() {
+                let timeout =
+                    std::time::Duration::from_secs(agent.config.acp.permission_timeout_secs);
+                match tokio::time::timeout(timeout, rx).await {
+                    Ok(Ok(outcome)) => {
+                        if outcome.is_cancelled() {
+                            turn.messages
+                                .push(crate::utils::messages::tool_result_capped(
+                                    &tool_call.id,
+                                    "User rejected the tool execution.",
+                                    max_tool_chars,
+                                ));
+                            continue;
                         }
-                        Ok(Err(_)) => return Err(anyhow!("Permission bridge closed")),
-                        Err(_) => {
-                            let secs = agent.config.acp.permission_timeout_secs;
-                            return Err(anyhow!("Timed out waiting for permission ({}s)", secs));
+                        if outcome.is_always_allow() {
+                            turn.newly_always_allowed.push(function_name.clone());
                         }
+                    }
+                    Ok(Err(_)) => return Err(anyhow!("Permission bridge closed")),
+                    Err(_) => {
+                        let secs = agent.config.acp.permission_timeout_secs;
+                        return Err(anyhow!("Timed out waiting for permission ({}s)", secs));
                     }
                 }
             }
+        }
         // === END PERMISSION GATE ===
 
         // Execute via unified registry
@@ -778,7 +802,11 @@ pub async fn process_tool_calls(
 
         let (content, status) = match result {
             Ok(s) => {
-                info!("Tool {} completed in {:?}", function_name, tool_start.elapsed());
+                info!(
+                    "Tool {} completed in {:?}",
+                    function_name,
+                    tool_start.elapsed()
+                );
                 {
                     let mut guard = agent.sessions.write().await;
                     if let Some(s) = guard.get_mut(&session_id.0) {
@@ -840,13 +868,25 @@ pub async fn process_tool_calls(
         // to the session's MemoryManager so the change is visible in the next prompt injection.
         let final_tool_content = if function_name == "replace_memory_slot" {
             // Parse the original args (we already have `args`)
-            let slot = args.get("slot").and_then(|v| v.as_str()).unwrap_or("working");
+            let slot = args
+                .get("slot")
+                .and_then(|v| v.as_str())
+                .unwrap_or("working");
             let content_arg = args.get("content").and_then(|v| v.as_str()).unwrap_or("");
-            let mode = args.get("mode").and_then(|v| v.as_str()).unwrap_or("replace");
+            let mode = args
+                .get("mode")
+                .and_then(|v| v.as_str())
+                .unwrap_or("replace");
 
-            match agent.replace_memory_slot(session_id, slot, content_arg, mode).await {
+            match agent
+                .replace_memory_slot(session_id, slot, content_arg, mode)
+                .await
+            {
                 Ok(success_msg) => {
-                    info!("Applied explicit replace_memory_slot for {}: {}", slot, success_msg);
+                    info!(
+                        "Applied explicit replace_memory_slot for {}: {}",
+                        slot, success_msg
+                    );
                     success_msg
                 }
                 Err(e) => {
@@ -858,11 +898,12 @@ pub async fn process_tool_calls(
             content.clone()
         };
 
-        turn.messages.push(crate::utils::messages::tool_result_capped(
-            &tool_call.id,
-            final_tool_content,
-            max_tool_chars,
-        ));
+        turn.messages
+            .push(crate::utils::messages::tool_result_capped(
+                &tool_call.id,
+                final_tool_content,
+                max_tool_chars,
+            ));
 
         // === Task 454: Auto-update multi-slot /replace memory from tool results ===
         // This implements the JAZ-style "LLM acts → sees result → memory updated → next turn"
@@ -882,7 +923,11 @@ pub async fn process_tool_calls(
 
                 // On failure, capture in the dedicated errors slot (high signal for next planning).
                 if matches!(status, ToolCallStatus::Failed) {
-                    let err_update = format!("{} failed: {}", function_name, content_for_memory.chars().take(400).collect::<String>());
+                    let err_update = format!(
+                        "{} failed: {}",
+                        function_name,
+                        content_for_memory.chars().take(400).collect::<String>()
+                    );
                     let _ = mem.update_slot("errors", err_update);
                 }
 
@@ -894,7 +939,10 @@ pub async fn process_tool_calls(
                         let name = format!("mem.{}", i);
                         if let Some(slot) = mem.get_slot(&name) {
                             if slot.content.trim().is_empty() || i == mem.config.indexed_slots - 1 {
-                                let summary = format!("Recent step: {}", content_for_memory.chars().take(200).collect::<String>());
+                                let summary = format!(
+                                    "Recent step: {}",
+                                    content_for_memory.chars().take(200).collect::<String>()
+                                );
                                 let _ = mem.update_slot(&name, summary);
                                 break;
                             }
@@ -929,36 +977,79 @@ pub(crate) fn infer_sub_agent_role(args: &Value) -> String {
     // from system_prompt / persona
     if let Some(sys) = args.get("system_prompt").and_then(|v| v.as_str()) {
         let l = sys.to_lowercase();
-        if l.contains("planner") || l.contains("plan") { return "planner".into(); }
-        if l.contains("coder") || l.contains("write code") || l.contains("implement") { return "coder".into(); }
-        if l.contains("research") || l.contains("explorer") { return "researcher".into(); }
-        if l.contains("reviewer") || l.contains("code review") || (l.contains("review") && !l.contains("verif")) { return "reviewer".into(); }
-        if l.contains("verifier") || l.contains("verif") || l.contains("validate") || l.contains("run test") { return "verifier".into(); }
-        if l.contains("test") { return "verifier".into(); } // default "test" to verifier
+        if l.contains("planner") || l.contains("plan") {
+            return "planner".into();
+        }
+        if l.contains("coder") || l.contains("write code") || l.contains("implement") {
+            return "coder".into();
+        }
+        if l.contains("research") || l.contains("explorer") {
+            return "researcher".into();
+        }
+        if l.contains("reviewer")
+            || l.contains("code review")
+            || (l.contains("review") && !l.contains("verif"))
+        {
+            return "reviewer".into();
+        }
+        if l.contains("verifier")
+            || l.contains("verif")
+            || l.contains("validate")
+            || l.contains("run test")
+        {
+            return "verifier".into();
+        }
+        if l.contains("test") {
+            return "verifier".into();
+        } // default "test" to verifier
     }
 
     // model hint
     if let Some(m) = args.get("model").and_then(|v| v.as_str()) {
         let l = m.to_lowercase();
-        if l.contains("coder") { return "coder".into(); }
+        if l.contains("coder") {
+            return "coder".into();
+        }
     }
 
     // from task description (most common path)
     if let Some(task) = args.get("task").and_then(|v| v.as_str()) {
         let l = task.to_lowercase();
-        if l.contains("plan") || l.contains("architect") { return "planner".into(); }
-        if l.contains("code") || l.contains("implement") || l.contains("write") || l.contains("patch") { return "coder".into(); }
-        if l.contains("research") || l.contains("search") || l.contains("explore") || l.contains("find") { return "researcher".into(); }
-        if l.contains("verify") || l.contains("test") || l.contains("review") { return "verifier".into(); }
+        if l.contains("plan") || l.contains("architect") {
+            return "planner".into();
+        }
+        if l.contains("code")
+            || l.contains("implement")
+            || l.contains("write")
+            || l.contains("patch")
+        {
+            return "coder".into();
+        }
+        if l.contains("research")
+            || l.contains("search")
+            || l.contains("explore")
+            || l.contains("find")
+        {
+            return "researcher".into();
+        }
+        if l.contains("verify") || l.contains("test") || l.contains("review") {
+            return "verifier".into();
+        }
     }
 
     // fork_agent has "tasks"
     if let Some(tasks) = args.get("tasks").and_then(|v| v.as_array()) {
         if let Some(first) = tasks.first().and_then(|v| v.as_str()) {
             let l = first.to_lowercase();
-            if l.contains("plan") { return "planner".into(); }
-            if l.contains("code") { return "coder".into(); }
-            if l.contains("research") { return "researcher".into(); }
+            if l.contains("plan") {
+                return "planner".into();
+            }
+            if l.contains("code") {
+                return "coder".into();
+            }
+            if l.contains("research") {
+                return "researcher".into();
+            }
         }
     }
 
@@ -966,7 +1057,10 @@ pub(crate) fn infer_sub_agent_role(args: &Value) -> String {
 }
 
 /// Public helper for agent_tools.rs so it can infer a role when using the SubAgentConfig path.
-pub fn infer_sub_agent_role_from_config(config: &crate::agent::config::SubAgentConfig, task: &str) -> String {
+pub fn infer_sub_agent_role_from_config(
+    config: &crate::agent::config::SubAgentConfig,
+    task: &str,
+) -> String {
     let mut v = serde_json::json!({
         "task": task,
         "model": config.model,
@@ -1053,7 +1147,11 @@ pub fn emit_context_and_status(
         thinking_mode: thinking_mode.as_api_str().unwrap_or("off").to_string(),
         current_tokens: current,
         max_tokens: max,
-        context_percent: if max > 0 { current as f32 / max as f32 } else { 0.0 },
+        context_percent: if max > 0 {
+            current as f32 / max as f32
+        } else {
+            0.0
+        },
         is_generating,
         context_graph: crate::acp::status_bar::format_context_graph(current, max, compress_at),
         agent_icons,
@@ -1136,7 +1234,10 @@ mod tests {
     fn unlock_tools_from_search_handles_empty_and_missing_query() {
         let mut turn = test_turn();
         let before = turn.tool_defs.len();
-        assert_eq!(unlock_tools_from_search(&json!({"query": ""}), &mut turn), 0);
+        assert_eq!(
+            unlock_tools_from_search(&json!({"query": ""}), &mut turn),
+            0
+        );
         assert_eq!(unlock_tools_from_search(&json!({}), &mut turn), 0);
         assert_eq!(
             unlock_tools_from_search(&json!({"query": "no_such_tool_xyz"}), &mut turn),
@@ -1170,12 +1271,12 @@ mod tests {
     fn apply_search_unlock_ignores_other_tools() {
         let mut turn = test_turn();
         let before = turn.tool_defs.len();
-        let note = apply_search_unlock(
-            "read_file",
-            &json!({"query": "cron"}),
-            &mut turn,
+        let note = apply_search_unlock("read_file", &json!({"query": "cron"}), &mut turn);
+        assert_eq!(
+            turn.tool_defs.len(),
+            before,
+            "non-search tools must not unlock"
         );
-        assert_eq!(turn.tool_defs.len(), before, "non-search tools must not unlock");
         assert!(note.is_empty(), "no confirmation note for non-search tools");
     }
 }

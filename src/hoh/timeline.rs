@@ -10,11 +10,17 @@ pub struct TimelineLog {
 
 impl TimelineLog {
     pub fn new(base: PathBuf) -> Self {
-        Self { path: base.join("hoh_timeline.log") }
+        Self {
+            path: base.join("hoh_timeline.log"),
+        }
     }
 
     pub fn append(&self, message: &str) {
-        if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(&self.path) {
+        if let Ok(mut f) = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&self.path)
+        {
             let _ = writeln!(f, "[{}] {}", chrono::Utc::now().to_rfc3339(), message);
         }
     }

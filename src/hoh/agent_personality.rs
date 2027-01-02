@@ -3,15 +3,19 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub enum CommunicationStyle { Terse, Balanced, Verbose }
+pub enum CommunicationStyle {
+    Terse,
+    Balanced,
+    Verbose,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AgentPersonality {
     pub name: String,
-    pub risk_tolerance: f32,      // 0.0 (cautious) – 1.0 (bold)
-    pub creativity: f32,          // 0.0–1.0
-    pub precision: f32,           // 0.0–1.0
-    pub collaboration: f32,       // 0.0–1.0
+    pub risk_tolerance: f32, // 0.0 (cautious) – 1.0 (bold)
+    pub creativity: f32,     // 0.0–1.0
+    pub precision: f32,      // 0.0–1.0
+    pub collaboration: f32,  // 0.0–1.0
     pub style: CommunicationStyle,
     pub quirks: Vec<String>,
 }
@@ -19,18 +23,51 @@ pub struct AgentPersonality {
 impl AgentPersonality {
     pub fn default_profiles() -> Vec<Self> {
         vec![
-            Self { name: "Cautious Architect".into(), risk_tolerance: 0.2, creativity: 0.6, precision: 0.9,
-                collaboration: 0.7, style: CommunicationStyle::Verbose,
-                quirks: vec!["Always asks for tests first".into(), "Prefers well-established patterns".into()] },
-            Self { name: "Bold Innovator".into(), risk_tolerance: 0.8, creativity: 0.95, precision: 0.5,
-                collaboration: 0.6, style: CommunicationStyle::Terse,
-                quirks: vec!["Proposes radical rewrites".into(), "Favors novelty over familiarity".into()] },
-            Self { name: "Pragmatic Coder".into(), risk_tolerance: 0.5, creativity: 0.5, precision: 0.75,
-                collaboration: 0.8, style: CommunicationStyle::Balanced,
-                quirks: vec!["Ships working code fast".into(), "Minimal ceremony".into()] },
-            Self { name: "Meticulous Tester".into(), risk_tolerance: 0.15, creativity: 0.4, precision: 0.95,
-                collaboration: 0.85, style: CommunicationStyle::Verbose,
-                quirks: vec!["Writes tests before code".into(), "Flags any untested path".into()] },
+            Self {
+                name: "Cautious Architect".into(),
+                risk_tolerance: 0.2,
+                creativity: 0.6,
+                precision: 0.9,
+                collaboration: 0.7,
+                style: CommunicationStyle::Verbose,
+                quirks: vec![
+                    "Always asks for tests first".into(),
+                    "Prefers well-established patterns".into(),
+                ],
+            },
+            Self {
+                name: "Bold Innovator".into(),
+                risk_tolerance: 0.8,
+                creativity: 0.95,
+                precision: 0.5,
+                collaboration: 0.6,
+                style: CommunicationStyle::Terse,
+                quirks: vec![
+                    "Proposes radical rewrites".into(),
+                    "Favors novelty over familiarity".into(),
+                ],
+            },
+            Self {
+                name: "Pragmatic Coder".into(),
+                risk_tolerance: 0.5,
+                creativity: 0.5,
+                precision: 0.75,
+                collaboration: 0.8,
+                style: CommunicationStyle::Balanced,
+                quirks: vec!["Ships working code fast".into(), "Minimal ceremony".into()],
+            },
+            Self {
+                name: "Meticulous Tester".into(),
+                risk_tolerance: 0.15,
+                creativity: 0.4,
+                precision: 0.95,
+                collaboration: 0.85,
+                style: CommunicationStyle::Verbose,
+                quirks: vec![
+                    "Writes tests before code".into(),
+                    "Flags any untested path".into(),
+                ],
+            },
         ]
     }
 
@@ -47,9 +84,9 @@ pub fn evolve_personality(p: &AgentPersonality, performance: f32) -> AgentPerson
     AgentPersonality {
         name: p.name.clone(),
         risk_tolerance: (p.risk_tolerance + r() * 0.05).clamp(0.0, 1.0),
-        creativity:     (p.creativity     + delta + r() * 0.02).clamp(0.0, 1.0),
-        precision:      (p.precision      + delta + r() * 0.02).clamp(0.0, 1.0),
-        collaboration:  (p.collaboration  + r() * 0.03).clamp(0.0, 1.0),
+        creativity: (p.creativity + delta + r() * 0.02).clamp(0.0, 1.0),
+        precision: (p.precision + delta + r() * 0.02).clamp(0.0, 1.0),
+        collaboration: (p.collaboration + r() * 0.03).clamp(0.0, 1.0),
         style: p.style.clone(),
         quirks: p.quirks.clone(),
     }

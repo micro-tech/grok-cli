@@ -2,8 +2,8 @@
 //!
 //! Constitutional principles, rule evaluation, high-bar evolution of rules.
 
-use serde::{Deserialize, Serialize};
 use crate::hoh::state::HOHError;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct GovernanceRule {
@@ -33,7 +33,8 @@ impl GovernanceEngine {
                 },
                 GovernanceRule {
                     id: "g2".into(),
-                    principle: "All meta-changes to HOH require simulation + high confidence".into(),
+                    principle: "All meta-changes to HOH require simulation + high confidence"
+                        .into(),
                     severity: "hard".into(),
                     approval_threshold: 0.92,
                 },

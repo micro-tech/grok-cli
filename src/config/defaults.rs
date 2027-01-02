@@ -7,13 +7,12 @@
 //! centralized and easy to maintain.
 
 use crate::constants::{
-    DEFAULT_MAX_OUTPUT_TOKENS_GROK4, DEFAULT_MAX_RETRIES, DEFAULT_TIMEOUT_SECS,
-    DEFAULT_TEMPERATURE,
+    DEFAULT_MAX_OUTPUT_TOKENS_GROK4, DEFAULT_MAX_RETRIES, DEFAULT_TEMPERATURE, DEFAULT_TIMEOUT_SECS,
 };
 
 /// Current recommended default model. Update when xAI releases a new flagship.
 pub(crate) fn default_model() -> String {
-    "grok-4".to_string()  // grok-4.7 is out — grok-4 alias points to latest 4.x
+    "grok-4".to_string() // grok-4.7 is out — grok-4 alias points to latest 4.x
 }
 
 pub(crate) fn default_temperature() -> f32 {

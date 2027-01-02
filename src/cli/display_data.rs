@@ -15,7 +15,10 @@ pub enum DisplayData {
     Error(String),
 
     /// Success message with optional data.
-    Success { message: String, data: Option<serde_json::Value> },
+    Success {
+        message: String,
+        data: Option<serde_json::Value>,
+    },
 
     /// Multiple lines of output.
     Lines(Vec<String>),

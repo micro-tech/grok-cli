@@ -24,8 +24,7 @@ static OKF_BUNDLES: OnceLock<RwLock<Vec<OkfBundle>>> = OnceLock::new();
 static REMOTE_ETAG_CACHE: OnceLock<RwLock<std::collections::HashMap<String, (String, String)>>> =
     OnceLock::new();
 
-fn remote_etag_cache(
-) -> &'static RwLock<std::collections::HashMap<String, (String, String)>> {
+fn remote_etag_cache() -> &'static RwLock<std::collections::HashMap<String, (String, String)>> {
     REMOTE_ETAG_CACHE.get_or_init(|| RwLock::new(std::collections::HashMap::new()))
 }
 
@@ -50,9 +49,7 @@ pub fn load_okf_from_config(config: &Config) -> Vec<OkfBundle> {
     if config.okf.remote_url.is_some() {
         match load_remote_bundle_sync(&config.okf) {
             Some(remote) => bundles.push(remote),
-            None => tracing::warn!(
-                "Remote OKF fetch failed; falling back to local bundle dirs"
-            ),
+            None => tracing::warn!("Remote OKF fetch failed; falling back to local bundle dirs"),
         }
     }
 
@@ -180,10 +177,7 @@ async fn fetch_remote_bundle(base_url: &str, api_key: Option<&str>) -> Result<Ok
     };
 
     let manifest: RemoteOkfManifest = serde_json::from_str(&body)?;
-    let bundle_name = manifest
-        .name
-        .clone()
-        .unwrap_or_else(|| manifest.id.clone());
+    let bundle_name = manifest.name.clone().unwrap_or_else(|| manifest.id.clone());
     let mut concepts = Vec::with_capacity(manifest.knowledge.len());
     let mut by_id = std::collections::HashMap::new();
 
@@ -242,7 +236,8 @@ async fn fetch_remote_knowledge(
 }
 
 /// Get (or lazily load) the current OKF bundles.
-pub fn get_okf_bundles(config: Option<&Config>) -> Vec<OkfBundle> {    let cache = get_okf_cache();
+pub fn get_okf_bundles(config: Option<&Config>) -> Vec<OkfBundle> {
+    let cache = get_okf_cache();
     {
         let guard = cache.read().unwrap();
         if !guard.is_empty() {
@@ -600,7 +595,10 @@ mod tests {
         let mut server = mockito::Server::new_async().await;
         let mock = server
             .mock("POST", "/okf/bundles/test-b/concepts")
-            .match_header("authorization", mockito::Matcher::Regex("Bearer secret-token".to_string()))
+            .match_header(
+                "authorization",
+                mockito::Matcher::Regex("Bearer secret-token".to_string()),
+            )
             .with_status(201)
             .create_async()
             .await;

@@ -734,10 +734,7 @@ fn setup_core_skills(root_dir: &Path) {
     let entries = match fs::read_dir(&skills_src) {
         Ok(e) => e,
         Err(e) => {
-            eprintln!(
-                "setup_core_skills: failed to read skills directory: {}",
-                e
-            );
+            eprintln!("setup_core_skills: failed to read skills directory: {}", e);
             return;
         }
     };

@@ -34,11 +34,7 @@ pub fn capture_patch_with_content(
 }
 
 /// Convenience: create a patch that is meant to write specific content to files.
-pub fn capture_content_patch(
-    files: Vec<String>,
-    content: String,
-    source: &str,
-) -> PatchSet {
+pub fn capture_content_patch(files: Vec<String>, content: String, source: &str) -> PatchSet {
     let summary = if content.len() > 120 {
         format!("{}... ({} bytes)", &content[..120], content.len())
     } else {

@@ -19,24 +19,39 @@ pub fn optimize_patch(patch: &PatchSet) -> OptimizedPatch {
     // Deduplicate files_changed
     let mut unique_files: Vec<String> = Vec::new();
     for f in &patch.files_changed {
-        if !unique_files.contains(f) { unique_files.push(f.clone()); }
+        if !unique_files.contains(f) {
+            unique_files.push(f.clone());
+        }
     }
     if unique_files.len() < patch.files_changed.len() {
-        changes_made.push(format!("Removed {} duplicate file entries", patch.files_changed.len() - unique_files.len()));
+        changes_made.push(format!(
+            "Removed {} duplicate file entries",
+            patch.files_changed.len() - unique_files.len()
+        ));
     }
 
     // Trim overly long summaries
     let max_summary = 500usize;
     let summary = if patch.diff_summary.len() > max_summary {
-        changes_made.push(format!("Trimmed summary from {} to {} chars", patch.diff_summary.len(), max_summary));
-        patch.diff_summary.chars().take(max_summary).collect::<String>() + "..."
+        changes_made.push(format!(
+            "Trimmed summary from {} to {} chars",
+            patch.diff_summary.len(),
+            max_summary
+        ));
+        patch
+            .diff_summary
+            .chars()
+            .take(max_summary)
+            .collect::<String>()
+            + "..."
     } else {
         patch.diff_summary.clone()
     };
 
     // Strip empty lines from intended content
     let content = patch.intended_content.as_ref().map(|c| {
-        let stripped = c.lines()
+        let stripped = c
+            .lines()
             .filter(|l| !l.trim().is_empty() || c.lines().count() < 10)
             .collect::<Vec<_>>()
             .join("\n");
@@ -56,10 +71,15 @@ pub fn optimize_patch(patch: &PatchSet) -> OptimizedPatch {
     };
 
     let new_size = optimized.diff_summary.len() + optimized.files_changed.len() * 20;
-    let reduction = if original_size == 0 { 0.0 }
-        else { (1.0 - new_size as f32 / original_size as f32).max(0.0) * 100.0 };
+    let reduction = if original_size == 0 {
+        0.0
+    } else {
+        (1.0 - new_size as f32 / original_size as f32).max(0.0) * 100.0
+    };
 
-    if changes_made.is_empty() { changes_made.push("No optimizations needed".to_string()); }
+    if changes_made.is_empty() {
+        changes_made.push("No optimizations needed".to_string());
+    }
 
     OptimizedPatch {
         original_id: patch.id.clone(),
@@ -71,17 +91,23 @@ pub fn optimize_patch(patch: &PatchSet) -> OptimizedPatch {
 
 /// Split an oversized patch into smaller focused patches.
 pub fn split_patch(patch: &PatchSet, max_files: usize) -> Vec<PatchSet> {
-    if patch.files_changed.len() <= max_files { return vec![patch.clone()]; }
+    if patch.files_changed.len() <= max_files {
+        return vec![patch.clone()];
+    }
 
-    patch.files_changed
+    patch
+        .files_changed
         .chunks(max_files)
         .enumerate()
         .map(|(i, chunk)| PatchSet {
             id: format!("{}-split-{}", patch.id, i),
             files_changed: chunk.to_vec(),
-            diff_summary: format!("[Part {}/{}] {}", i + 1,
+            diff_summary: format!(
+                "[Part {}/{}] {}",
+                i + 1,
                 patch.files_changed.len().div_ceil(max_files),
-                patch.diff_summary),
+                patch.diff_summary
+            ),
             source: patch.source.clone(),
             timestamp: patch.timestamp,
             intended_content: patch.intended_content.clone(),
@@ -98,8 +124,14 @@ mod tests {
     use super::*;
 
     fn patch(id: &str, files: Vec<&str>) -> PatchSet {
-        PatchSet { id: id.to_string(), files_changed: files.into_iter().map(String::from).collect(),
-            diff_summary: "x".repeat(600), source: "test".to_string(), timestamp: 0, intended_content: None }
+        PatchSet {
+            id: id.to_string(),
+            files_changed: files.into_iter().map(String::from).collect(),
+            diff_summary: "x".repeat(600),
+            source: "test".to_string(),
+            timestamp: 0,
+            intended_content: None,
+        }
     }
 
     #[test]
@@ -119,7 +151,7 @@ mod tests {
 
     #[test]
     fn test_split_patch() {
-        let p = patch("p3", vec!["a.rs","b.rs","c.rs","d.rs","e.rs","f.rs"]);
+        let p = patch("p3", vec!["a.rs", "b.rs", "c.rs", "d.rs", "e.rs", "f.rs"]);
         let parts = split_patch(&p, 3);
         assert_eq!(parts.len(), 2);
         assert_eq!(parts[0].files_changed.len(), 3);

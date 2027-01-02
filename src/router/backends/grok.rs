@@ -171,11 +171,7 @@ impl GrokBackend {
     /// present) or the last message (the current user turn).
     fn trim_messages_for_retry(messages: &mut Vec<serde_json::Value>, model: &str) {
         if messages.len() > 2 {
-            let start = if messages[0]
-                .get("role")
-                .and_then(|r| r.as_str())
-                == Some("system")
-            {
+            let start = if messages[0].get("role").and_then(|r| r.as_str()) == Some("system") {
                 1
             } else {
                 0
@@ -225,13 +221,12 @@ impl Backend for GrokBackend {
         let max_tokens = req.max_tokens.unwrap_or(DEFAULT_MAX_TOKENS);
 
         // Only pass reasoning_effort for models that actually support it
-        let reasoning_effort: Option<&str> = if req.model.contains("reasoning")
-            || req.model.starts_with("grok-4.")
-        {
-            req.reasoning_effort.as_deref()
-        } else {
-            None
-        };
+        let reasoning_effort: Option<&str> =
+            if req.model.contains("reasoning") || req.model.starts_with("grok-4.") {
+                req.reasoning_effort.as_deref()
+            } else {
+                None
+            };
 
         // ── Retry loop (now uses the unified RetryPolicy from Task 287) ─────────
         let policy = RetryPolicy::default_starlink();

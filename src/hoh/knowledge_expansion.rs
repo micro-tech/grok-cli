@@ -4,7 +4,12 @@ use crate::hoh::knowledge_injection::KnowledgeBundle;
 use serde::{Deserialize, Serialize};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-fn now() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs() }
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExpandedKnowledge {
@@ -14,7 +19,12 @@ pub struct ExpandedKnowledge {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub enum ExpansionType { RelatedTopics, Examples, Counterexamples, DeepDive }
+pub enum ExpansionType {
+    RelatedTopics,
+    Examples,
+    Counterexamples,
+    DeepDive,
+}
 
 /// Expand a knowledge fragment by generating related knowledge.
 pub fn expand(bundle: &KnowledgeBundle, expansion_type: ExpansionType) -> ExpandedKnowledge {
@@ -24,28 +34,40 @@ pub fn expand(bundle: &KnowledgeBundle, expansion_type: ExpansionType) -> Expand
     let new_bundles = match expansion_type {
         ExpansionType::RelatedTopics => {
             let related = derive_related_topics(&bundle.content);
-            related.into_iter().map(|topic| KnowledgeBundle {
-                source: format!("expanded:related:{}", bundle.source),
-                content: format!("Related topic to '{}': {}", bundle.source, topic),
-                relevance_score: bundle.relevance_score * 0.8,
-                timestamp: now(),
-            }).collect()
+            related
+                .into_iter()
+                .map(|topic| KnowledgeBundle {
+                    source: format!("expanded:related:{}", bundle.source),
+                    content: format!("Related topic to '{}': {}", bundle.source, topic),
+                    relevance_score: bundle.relevance_score * 0.8,
+                    timestamp: now(),
+                })
+                .collect()
         }
         ExpansionType::Examples => vec![KnowledgeBundle {
             source: format!("expanded:examples:{}", bundle.source),
-            content: format!("Example application of '{}': use in context of autonomous HOH iteration planning", topic),
+            content: format!(
+                "Example application of '{}': use in context of autonomous HOH iteration planning",
+                topic
+            ),
             relevance_score: bundle.relevance_score * 0.9,
             timestamp: now(),
         }],
         ExpansionType::Counterexamples => vec![KnowledgeBundle {
             source: format!("expanded:counter:{}", bundle.source),
-            content: format!("Counterexample for '{}': do not apply when resources are constrained or risks are high", topic),
+            content: format!(
+                "Counterexample for '{}': do not apply when resources are constrained or risks are high",
+                topic
+            ),
             relevance_score: bundle.relevance_score * 0.7,
             timestamp: now(),
         }],
         ExpansionType::DeepDive => vec![KnowledgeBundle {
             source: format!("expanded:deepdive:{}", bundle.source),
-            content: format!("Deep dive on '{}': {}\n\nFurther considerations: test thoroughly, monitor performance, iterate based on feedback.", topic, bundle.content),
+            content: format!(
+                "Deep dive on '{}': {}\n\nFurther considerations: test thoroughly, monitor performance, iterate based on feedback.",
+                topic, bundle.content
+            ),
             relevance_score: bundle.relevance_score,
             timestamp: now(),
         }],
@@ -60,11 +82,41 @@ pub fn expand(bundle: &KnowledgeBundle, expansion_type: ExpansionType) -> Expand
 
 fn derive_related_topics(content: &str) -> Vec<String> {
     let topic_map: &[(&str, &[&str])] = &[
-        ("cache", &["eviction policy", "TTL", "LRU", "memory pressure"]),
-        ("test", &["coverage", "mocking", "integration testing", "property-based testing"]),
-        ("async", &["tokio runtime", "backpressure", "cancellation", "timeout"]),
-        ("agent", &["specialization", "collaboration", "skill evolution", "role assignment"]),
-        ("hoh", &["outer loop", "iteration state", "planning phase", "evaluation"]),
+        (
+            "cache",
+            &["eviction policy", "TTL", "LRU", "memory pressure"],
+        ),
+        (
+            "test",
+            &[
+                "coverage",
+                "mocking",
+                "integration testing",
+                "property-based testing",
+            ],
+        ),
+        (
+            "async",
+            &["tokio runtime", "backpressure", "cancellation", "timeout"],
+        ),
+        (
+            "agent",
+            &[
+                "specialization",
+                "collaboration",
+                "skill evolution",
+                "role assignment",
+            ],
+        ),
+        (
+            "hoh",
+            &[
+                "outer loop",
+                "iteration state",
+                "planning phase",
+                "evaluation",
+            ],
+        ),
     ];
 
     let lower = content.to_lowercase();
@@ -75,7 +127,9 @@ fn derive_related_topics(content: &str) -> Vec<String> {
         }
     }
     related.truncate(3);
-    if related.is_empty() { related.push("best practices for the topic".to_string()); }
+    if related.is_empty() {
+        related.push("best practices for the topic".to_string());
+    }
     related
 }
 
@@ -84,12 +138,20 @@ mod tests {
     use super::*;
 
     fn bundle(source: &str, content: &str) -> KnowledgeBundle {
-        KnowledgeBundle { source: source.to_string(), content: content.to_string(), relevance_score: 0.8, timestamp: 0 }
+        KnowledgeBundle {
+            source: source.to_string(),
+            content: content.to_string(),
+            relevance_score: 0.8,
+            timestamp: 0,
+        }
     }
 
     #[test]
     fn test_expand_related_topics() {
-        let b = bundle("doc", "async Rust with tokio runtime for concurrent operations");
+        let b = bundle(
+            "doc",
+            "async Rust with tokio runtime for concurrent operations",
+        );
         let expanded = expand(&b, ExpansionType::RelatedTopics);
         assert!(!expanded.new_bundles.is_empty());
     }

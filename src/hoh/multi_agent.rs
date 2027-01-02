@@ -54,7 +54,10 @@ pub struct MultiAgentRunner {
 
 impl MultiAgentRunner {
     pub fn new(roles: Vec<AgentRole>, simulation_mode: bool) -> Self {
-        Self { roles, simulation_mode }
+        Self {
+            roles,
+            simulation_mode,
+        }
     }
 
     /// Run all roles and collect their contributions.
@@ -151,9 +154,18 @@ pub fn assign_tasks_to_roles(roles: &mut [AgentRole], tasks: &[String]) {
 /// Convenience function: create a default set of HOH agent roles.
 pub fn default_roles() -> Vec<AgentRole> {
     vec![
-        AgentRole::new("Architect", vec!["design".to_string(), "planning".to_string()]),
-        AgentRole::new("Coder", vec!["implementation".to_string(), "refactor".to_string()]),
-        AgentRole::new("Tester", vec!["testing".to_string(), "verification".to_string()]),
+        AgentRole::new(
+            "Architect",
+            vec!["design".to_string(), "planning".to_string()],
+        ),
+        AgentRole::new(
+            "Coder",
+            vec!["implementation".to_string(), "refactor".to_string()],
+        ),
+        AgentRole::new(
+            "Tester",
+            vec!["testing".to_string(), "verification".to_string()],
+        ),
     ]
 }
 

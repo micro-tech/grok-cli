@@ -12,7 +12,7 @@ use crate::constants::{
     LEGACY_CONTEXT_BUDGET,
 };
 use crate::memory::context_archive::ContextChunk;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 /// Estimate token count for a list of messages.
 /// Very rough approximation: ~4 chars per token.
@@ -109,14 +109,17 @@ pub fn trim_to_token_budget(messages: &mut Vec<Value>, budget: usize) {
     let mut total_chars: usize = messages.iter().map(message_char_count).sum();
     while messages.len() > 1 && total_chars / 4 + messages.len() * 2 > budget {
         // Never drop the very first message if it's a system prompt
-        let drop_idx =
-            if messages.first().and_then(|m| m.get("role")).and_then(|r| r.as_str()) == Some("system")
-                && messages.len() > 2
-            {
-                1
-            } else {
-                0
-            };
+        let drop_idx = if messages
+            .first()
+            .and_then(|m| m.get("role"))
+            .and_then(|r| r.as_str())
+            == Some("system")
+            && messages.len() > 2
+        {
+            1
+        } else {
+            0
+        };
         total_chars = total_chars.saturating_sub(message_char_count(&messages[drop_idx]));
         messages.remove(drop_idx);
     }
@@ -267,7 +270,10 @@ mod tests {
     #[test]
     fn test_model_context_budget_grok4_uses_grok4_budget() {
         // grok-4.3 is a 1M model: the configured grok4 budget applies in full.
-        assert_eq!(model_context_budget("grok-4.3", LEGACY_CONTEXT_BUDGET, GROK4_CONTEXT_BUDGET), GROK4_CONTEXT_BUDGET);
+        assert_eq!(
+            model_context_budget("grok-4.3", LEGACY_CONTEXT_BUDGET, GROK4_CONTEXT_BUDGET),
+            GROK4_CONTEXT_BUDGET
+        );
         // grok-4-latest tracks the 500k flagship: the configured 950k budget
         // is clamped to the model's real 450k budget (H1 fix).
         assert_eq!(
@@ -275,17 +281,35 @@ mod tests {
             GROK4_500K_CONTEXT_BUDGET
         );
         // Base grok-4 is a 256k model: clamped to its 200k budget (H1 fix).
-        assert_eq!(model_context_budget("grok-4", LEGACY_CONTEXT_BUDGET, GROK4_CONTEXT_BUDGET), GROK4_256K_CONTEXT_BUDGET);
+        assert_eq!(
+            model_context_budget("grok-4", LEGACY_CONTEXT_BUDGET, GROK4_CONTEXT_BUDGET),
+            GROK4_256K_CONTEXT_BUDGET
+        );
         // grok-4.7 is a 500k model: clamped to 450k.
-        assert_eq!(model_context_budget("grok-4.7", LEGACY_CONTEXT_BUDGET, GROK4_CONTEXT_BUDGET), GROK4_500K_CONTEXT_BUDGET);
+        assert_eq!(
+            model_context_budget("grok-4.7", LEGACY_CONTEXT_BUDGET, GROK4_CONTEXT_BUDGET),
+            GROK4_500K_CONTEXT_BUDGET
+        );
     }
 
     #[test]
     fn test_model_context_budget_legacy_models_use_legacy_budget() {
-        assert_eq!(model_context_budget("grok-3", LEGACY_CONTEXT_BUDGET, GROK4_CONTEXT_BUDGET), LEGACY_CONTEXT_BUDGET);
-        assert_eq!(model_context_budget("grok-3-mini", LEGACY_CONTEXT_BUDGET, GROK4_CONTEXT_BUDGET), LEGACY_CONTEXT_BUDGET);
-        assert_eq!(model_context_budget("grok-2-latest", LEGACY_CONTEXT_BUDGET, GROK4_CONTEXT_BUDGET), LEGACY_CONTEXT_BUDGET);
-        assert_eq!(model_context_budget("grok-beta", LEGACY_CONTEXT_BUDGET, GROK4_CONTEXT_BUDGET), LEGACY_CONTEXT_BUDGET);
+        assert_eq!(
+            model_context_budget("grok-3", LEGACY_CONTEXT_BUDGET, GROK4_CONTEXT_BUDGET),
+            LEGACY_CONTEXT_BUDGET
+        );
+        assert_eq!(
+            model_context_budget("grok-3-mini", LEGACY_CONTEXT_BUDGET, GROK4_CONTEXT_BUDGET),
+            LEGACY_CONTEXT_BUDGET
+        );
+        assert_eq!(
+            model_context_budget("grok-2-latest", LEGACY_CONTEXT_BUDGET, GROK4_CONTEXT_BUDGET),
+            LEGACY_CONTEXT_BUDGET
+        );
+        assert_eq!(
+            model_context_budget("grok-beta", LEGACY_CONTEXT_BUDGET, GROK4_CONTEXT_BUDGET),
+            LEGACY_CONTEXT_BUDGET
+        );
     }
 
     #[test]
@@ -303,7 +327,10 @@ mod tests {
         // We now keep the TAIL, not the head. The last ~30k chars should be present.
         assert!(content.contains("B"), "tail (the B's) must be preserved");
         assert!(content.len() <= 30050);
-        assert!(!content.starts_with("AAAAA"), "should NOT start with the original head anymore");
+        assert!(
+            !content.starts_with("AAAAA"),
+            "should NOT start with the original head anymore"
+        );
     }
 
     #[test]

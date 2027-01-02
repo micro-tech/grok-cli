@@ -34,15 +34,15 @@ use crate::content_to_string;
 use crate::hooks::HookManager;
 use crate::router::AppRouter;
 
-use crate::acp::protocol::{PermissionOutcome, RequestPermissionParams};
 use crate::acp::chat_turn::ChatTurn;
 use crate::acp::context_trim::{
     build_archive_notice, estimate_tokens, model_context_budget, trim_to_token_budget,
 };
+use crate::acp::protocol::{PermissionOutcome, RequestPermissionParams};
 
 // Re-export key public helpers so existing call sites (status bar, tests, etc.) continue to work.
 pub use crate::acp::context_trim::{
-    get_model_context_info, get_model_context_window, model_default_max_tokens, ModelContextInfo,
+    ModelContextInfo, get_model_context_info, get_model_context_window, model_default_max_tokens,
 };
 use security::SecurityManager;
 
@@ -314,7 +314,6 @@ fn get_role_instruction(role: &str) -> &'static str {
     }
 }
 
-
 /// Session-specific configuration
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SessionConfig {
@@ -509,8 +508,7 @@ impl GrokAcpAgent {
             // process-stable key routes the session's turns to the same xAI
             // server and the automatic prefix cache hits across turns.
             if self.config.network.prompt_cache_enabled {
-                router =
-                    router.with_prompt_cache_key(crate::process_prompt_cache_key());
+                router = router.with_prompt_cache_key(crate::process_prompt_cache_key());
             }
             let _ = self.router.set(router);
         }
@@ -686,7 +684,7 @@ impl GrokAcpAgent {
                 let cfg = crate::config::Config::default();
                 if cfg.memory.enabled {
                     crate::memory::memory_manager::MemoryManager::with_config(
-                        cfg.memory.to_memory_manager_config()
+                        cfg.memory.to_memory_manager_config(),
                     )
                 } else {
                     crate::memory::memory_manager::MemoryManager::new()
@@ -798,7 +796,11 @@ impl GrokAcpAgent {
                 max_tokens: max0,
                 context_percent: 0.0,
                 is_generating: false,
-                context_graph: crate::acp::status_bar::format_context_graph(0, max0, (max0 as f64 * 0.75) as usize),
+                context_graph: crate::acp::status_bar::format_context_graph(
+                    0,
+                    max0,
+                    (max0 as f64 * 0.75) as usize,
+                ),
                 agent_icons: vec![],
             };
             self.emit_status_bar(Some(&sender), &initial_state);
@@ -870,7 +872,10 @@ impl GrokAcpAgent {
                 Ok(true)
             }
             Ok(Err(_)) => Err(anyhow!("Permission bridge closed")),
-            Err(_) => Err(anyhow!("Timed out waiting for permission ({}s)", timeout_secs)),
+            Err(_) => Err(anyhow!(
+                "Timed out waiting for permission ({}s)",
+                timeout_secs
+            )),
         }
     }
 
@@ -933,7 +938,10 @@ impl GrokAcpAgent {
                     "content": refined_message
                 }));
             } else {
-                info!("Repush requested for session {} — re-using last user message from history", session_id.0);
+                info!(
+                    "Repush requested for session {} — re-using last user message from history",
+                    session_id.0
+                );
             }
 
             info!("📚 Session history: {} messages", session.messages.len());
@@ -1178,7 +1186,8 @@ impl GrokAcpAgent {
             permission_bridge.as_ref(),
             &local_always_allow,
             start_time,
-        ).await
+        )
+        .await
     }
 
     /// Handle code explanation request
@@ -1395,7 +1404,11 @@ impl GrokAcpAgent {
                 state.context_graph,
                 agents_part,
                 if state.is_generating { "⏳" } else { "✓" },
-                if state.is_generating { "generating..." } else { "ready" }
+                if state.is_generating {
+                    "generating..."
+                } else {
+                    "ready"
+                }
             );
             // Send as a normal message chunk so it appears in the transcript
             let chunk =
@@ -1428,7 +1441,11 @@ impl GrokAcpAgent {
             state.thinking_mode,
             state.context_graph,
             agents_part,
-            if state.is_generating { "⏳ generating..." } else { "✓ ready" }
+            if state.is_generating {
+                "⏳ generating..."
+            } else {
+                "✓ ready"
+            }
         );
         crate::acp::protocol::SessionUpdate::AgentMessageChunk(
             crate::acp::protocol::ContentChunk::new(crate::acp::protocol::ContentBlock::Text(
@@ -1632,7 +1649,10 @@ impl GrokAcpAgent {
             None => Ok("Session not found.".to_string()),
             Some(session) => Ok(match &session.current_role {
                 Some(role) => format!("**Current role:** `{role}`"),
-                None => "No active role — operating as general agent. Use `/role <name>` to specialise.".to_string(),
+                None => {
+                    "No active role — operating as general agent. Use `/role <name>` to specialise."
+                        .to_string()
+                }
             }),
         }
     }
@@ -1654,9 +1674,14 @@ impl GrokAcpAgent {
             // Keep bounded (last N) to avoid unbounded growth
             const MAX_HANDOFFS: usize = 100;
             if session.handoffs.len() > MAX_HANDOFFS {
-                session.handoffs.drain(0..(session.handoffs.len() - MAX_HANDOFFS));
+                session
+                    .handoffs
+                    .drain(0..(session.handoffs.len() - MAX_HANDOFFS));
             }
-            info!("Handoff logged for {}: {} → {} ({})", session_id.0, from, to, decision);
+            info!(
+                "Handoff logged for {}: {} → {} ({})",
+                session_id.0, from, to, decision
+            );
         }
     }
 
@@ -1704,7 +1729,12 @@ impl GrokAcpAgent {
     }
 
     /// Convenience: log a role switch handoff (from Task 418 integration).
-    pub async fn log_role_handoff(&self, session_id: &SessionId, from_role: Option<&str>, to_role: &str) {
+    pub async fn log_role_handoff(
+        &self,
+        session_id: &SessionId,
+        from_role: Option<&str>,
+        to_role: &str,
+    ) {
         let from = from_role.unwrap_or("general");
         self.log_handoff(
             session_id,
@@ -1712,7 +1742,8 @@ impl GrokAcpAgent {
             to_role,
             &format!("Role change from {} to {}", from, to_role),
             "role specialization switch",
-        ).await;
+        )
+        .await;
     }
 
     /// Add a session-only rule (used by `/rule add <text>`).
@@ -2088,7 +2119,11 @@ impl GrokAcpAgent {
             self.config.acp.max_context_tokens,
             self.config.acp.grok4_max_context_tokens,
         );
-        let context_percent = if max > 0 { current as f32 / max as f32 } else { 0.0 };
+        let context_percent = if max > 0 {
+            current as f32 / max as f32
+        } else {
+            0.0
+        };
         let compress_at = (max as f64 * 0.75) as usize;
 
         // Drive icons strictly from currently *running* sub-agents in the AgentManager.
@@ -2174,9 +2209,7 @@ impl GrokAcpAgent {
     /// `None` means fall back to global `config.acp.stream_thinking`.
     pub async fn get_show_thinking(&self, session_id: &SessionId) -> Option<bool> {
         let sessions = self.sessions.read().await;
-        sessions
-            .get(&session_id.0)
-            .and_then(|s| s.show_thinking)
+        sessions.get(&session_id.0).and_then(|s| s.show_thinking)
     }
 
     /// Effective value used for deciding whether to emit thinking blocks.
@@ -2410,7 +2443,6 @@ impl GrokAcpAgent {
     }
 }
 
-
 // Duplicate legacy trim functions removed.
 // Authoritative versions live in crate::acp::context_trim (Task 280).
 
@@ -2493,7 +2525,7 @@ mod tests {
                 let cfg = crate::config::Config::default();
                 if cfg.memory.enabled {
                     crate::memory::memory_manager::MemoryManager::with_config(
-                        cfg.memory.to_memory_manager_config()
+                        cfg.memory.to_memory_manager_config(),
                     )
                 } else {
                     crate::memory::memory_manager::MemoryManager::new()

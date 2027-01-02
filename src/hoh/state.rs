@@ -104,7 +104,8 @@ pub struct HOHPlan {
 
     /// 361.0101 / 370: Multi-Project Orchestrator results (work that spans multiple projects)
     #[serde(default)]
-    pub multi_project_result: Option<crate::hoh::multi_project_orchestrator::MultiProjectOrchestrationResult>,
+    pub multi_project_result:
+        Option<crate::hoh::multi_project_orchestrator::MultiProjectOrchestrationResult>,
 
     /// 361.0101: Projects currently known to the multi-project orchestrator in this plan
     #[serde(default)]
@@ -325,7 +326,11 @@ mod tests {
             "improvement should cross the gate, got {score}"
         );
         // And it is exactly base + pass + improvement (auditable formula).
-        assert!((score - (META_SCORE_BASE + META_SCORE_TEST_PASS_BONUS + META_SCORE_IMPROVEMENT_BONUS)).abs() < f32::EPSILON);
+        assert!(
+            (score - (META_SCORE_BASE + META_SCORE_TEST_PASS_BONUS + META_SCORE_IMPROVEMENT_BONUS))
+                .abs()
+                < f32::EPSILON
+        );
     }
 
     #[test]

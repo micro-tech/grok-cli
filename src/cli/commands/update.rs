@@ -6,17 +6,13 @@
 //!
 //! The real intelligence lives in the `self-updater` skill.
 
+use crate::config::Config;
+use crate::utils::version::check_for_update;
 use anyhow::Result;
 use colored::Colorize;
-use crate::utils::version::check_for_update;
-use crate::config::Config;
 
 /// Handle the `grok update` subcommand.
-pub async fn handle_update_command(
-    check_only: bool,
-    force: bool,
-    config: &Config,
-) -> Result<()> {
+pub async fn handle_update_command(check_only: bool, force: bool, config: &Config) -> Result<()> {
     // Respect global disable flag unless --force is used
     if config.general.disable_auto_update && !force {
         println!(
@@ -41,10 +37,7 @@ pub async fn handle_update_command(
 
             if result.is_newer_available {
                 println!();
-                println!(
-                    "{} New version available!",
-                    "✨".bright_green()
-                );
+                println!("{} New version available!", "✨".bright_green());
 
                 if let Some(name) = &result.release.name {
                     println!("  Release: {}", name.bright_yellow());
@@ -80,8 +73,14 @@ pub async fn handle_update_command(
                 );
                 println!();
                 println!("You can do this in two ways:");
-                println!("  1. In an interactive session:   {}", "/activate self-updater".bright_cyan());
-                println!("  2. Or run:                      {}", "grok skills show self-updater".bright_cyan());
+                println!(
+                    "  1. In an interactive session:   {}",
+                    "/activate self-updater".bright_cyan()
+                );
+                println!(
+                    "  2. Or run:                      {}",
+                    "grok skills show self-updater".bright_cyan()
+                );
                 println!();
                 println!(
                     "The skill will walk you through download, verification, and safe replacement."
@@ -92,7 +91,6 @@ pub async fn handle_update_command(
                     "Note:".bright_yellow(),
                     "--apply".bright_cyan()
                 );
-
             } else {
                 println!();
                 println!(
@@ -103,11 +101,7 @@ pub async fn handle_update_command(
             }
         }
         Err(e) => {
-            eprintln!(
-                "{} Failed to check for updates: {}",
-                "✗".bright_red(),
-                e
-            );
+            eprintln!("{} Failed to check for updates: {}", "✗".bright_red(), e);
             eprintln!("   You can still visit https://github.com/micro-tech/grok-cli/releases");
         }
     }

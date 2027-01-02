@@ -53,17 +53,25 @@ pub fn clean_assistant_message(mut msg: Value) -> Value {
 pub fn contains_reasoning_trace(msg: &Value) -> bool {
     if let Some(obj) = msg.as_object() {
         if let Some(rc) = obj.get("reasoning_content").and_then(|v| v.as_str()) {
-            if !rc.trim().is_empty() { return true; }
+            if !rc.trim().is_empty() {
+                return true;
+            }
         }
         if let Some(tc) = obj.get("thinking_content").and_then(|v| v.as_str()) {
-            if !tc.trim().is_empty() { return true; }
+            if !tc.trim().is_empty() {
+                return true;
+            }
         }
         if let Some(msg_obj) = obj.get("message").and_then(|v| v.as_object()) {
             if let Some(rc) = msg_obj.get("reasoning_content").and_then(|v| v.as_str()) {
-                if !rc.trim().is_empty() { return true; }
+                if !rc.trim().is_empty() {
+                    return true;
+                }
             }
             if let Some(tc) = msg_obj.get("thinking_content").and_then(|v| v.as_str()) {
-                if !tc.trim().is_empty() { return true; }
+                if !tc.trim().is_empty() {
+                    return true;
+                }
             }
         }
     }

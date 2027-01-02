@@ -33,12 +33,15 @@ pub fn detect_task_conflicts(tasks: &[Task]) -> Vec<TaskConflict> {
             let b = &tasks[j];
 
             // Skip if either is done
-            if a.status == "done" || b.status == "done" { continue; }
+            if a.status == "done" || b.status == "done" {
+                continue;
+            }
 
             // Duplicate detection: title similarity
             if title_similar(&a.title, &b.title) {
                 conflicts.push(TaskConflict {
-                    task_a: a.id, task_b: b.id,
+                    task_a: a.id,
+                    task_b: b.id,
                     kind: TaskConflictKind::Duplicate,
                     description: format!(
                         "Tasks {} and {} have very similar titles: '{}' vs '{}'",
@@ -51,7 +54,8 @@ pub fn detect_task_conflicts(tasks: &[Task]) -> Vec<TaskConflict> {
             // Code area conflict: both mention the same module/file
             if let Some(area) = shared_code_area(a, b) {
                 conflicts.push(TaskConflict {
-                    task_a: a.id, task_b: b.id,
+                    task_a: a.id,
+                    task_b: b.id,
                     kind: TaskConflictKind::SameCodeArea(area.clone()),
                     description: format!(
                         "Tasks {} and {} both touch '{}' — coordinate carefully",
@@ -63,7 +67,8 @@ pub fn detect_task_conflicts(tasks: &[Task]) -> Vec<TaskConflict> {
             // Contradictory: one removes what the other adds
             if is_contradictory(a, b) {
                 conflicts.push(TaskConflict {
-                    task_a: a.id, task_b: b.id,
+                    task_a: a.id,
+                    task_b: b.id,
                     kind: TaskConflictKind::Contradictory("remove vs add".to_string()),
                     description: format!(
                         "Tasks {} and {} appear to have conflicting goals",
@@ -79,7 +84,9 @@ pub fn detect_task_conflicts(tasks: &[Task]) -> Vec<TaskConflict> {
 fn title_similar(a: &str, b: &str) -> bool {
     let a_words: std::collections::HashSet<&str> = a.split_whitespace().collect();
     let b_words: std::collections::HashSet<&str> = b.split_whitespace().collect();
-    if a_words.is_empty() || b_words.is_empty() { return false; }
+    if a_words.is_empty() || b_words.is_empty() {
+        return false;
+    }
     let intersection = a_words.intersection(&b_words).count();
     let union = a_words.union(&b_words).count();
     (intersection as f32 / union as f32) > 0.75
@@ -90,7 +97,10 @@ fn shared_code_area(a: &Task, b: &Task) -> Option<String> {
         let text = format!("{} {} {}", t.title, t.description, t.details);
         text.split_whitespace()
             .filter(|w| w.contains("src/") || w.ends_with(".rs"))
-            .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric() && c != '/' && c != '.').to_string())
+            .map(|w| {
+                w.trim_matches(|c: char| !c.is_alphanumeric() && c != '/' && c != '.')
+                    .to_string()
+            })
             .filter(|w| !w.is_empty())
             .collect()
     };
@@ -112,7 +122,12 @@ mod tests {
     use super::*;
 
     fn t(id: u64, title: &str, status: &str) -> Task {
-        Task { id, title: title.to_string(), status: status.to_string(), ..Default::default() }
+        Task {
+            id,
+            title: title.to_string(),
+            status: status.to_string(),
+            ..Default::default()
+        }
     }
 
     #[test]

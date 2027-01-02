@@ -463,7 +463,10 @@ impl Config {
         // Global data must live in ~/.grok-cli.
         let project_path = project_path.filter(|p| {
             if Self::is_legacy_home_grok(p) {
-                debug!("Downgrading legacy ~/.grok path to non-project (use ~/.grok-cli): {:?}", p);
+                debug!(
+                    "Downgrading legacy ~/.grok path to non-project (use ~/.grok-cli): {:?}",
+                    p
+                );
                 return false;
             }
             true
@@ -954,7 +957,10 @@ mod tests {
             .await
             .unwrap();
 
-        let mode = std::fs::metadata(&config_path).unwrap().permissions().mode();
+        let mode = std::fs::metadata(&config_path)
+            .unwrap()
+            .permissions()
+            .mode();
         assert_eq!(
             mode & 0o777,
             0o600,

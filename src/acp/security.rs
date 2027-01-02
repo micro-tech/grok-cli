@@ -159,9 +159,8 @@ fn check_shell_argv0(command: &str) -> Result<(), String> {
             a == "--recursive"
                 || (a.starts_with('-')
                     && !a.starts_with("--")
-                    && a.get(1..).is_some_and(|flags| {
-                        flags.chars().any(|c| c == 'r' || c == 'R')
-                    }))
+                    && a.get(1..)
+                        .is_some_and(|flags| flags.chars().any(|c| c == 'r' || c == 'R')))
         });
         if recursive {
             for target in args.iter().filter(|a| !a.starts_with('-')) {
@@ -994,10 +993,22 @@ mod tests {
     #[test]
     fn test_argv0_blocks_dd_and_mkfs_variants() {
         let policy = SecurityPolicy::new();
-        assert!(policy.validate_shell_command("dd if=/dev/zero of=/dev/sda").is_err());
+        assert!(
+            policy
+                .validate_shell_command("dd if=/dev/zero of=/dev/sda")
+                .is_err()
+        );
         // Generalized block-device target (substring layer only knew sda/sdb/nvme).
-        assert!(policy.validate_shell_command("dd if=/dev/zero of=/dev/nvme0n1").is_err());
-        assert!(policy.validate_shell_command("mkfs.ext4 /dev/sda1").is_err());
+        assert!(
+            policy
+                .validate_shell_command("dd if=/dev/zero of=/dev/nvme0n1")
+                .is_err()
+        );
+        assert!(
+            policy
+                .validate_shell_command("mkfs.ext4 /dev/sda1")
+                .is_err()
+        );
     }
 
     #[test]
@@ -1007,7 +1018,11 @@ mod tests {
         assert!(policy.validate_shell_command("ls /").is_ok());
         assert!(policy.validate_shell_command("rm -rf ./target/tmp").is_ok());
         assert!(policy.validate_shell_command("rm /tmp/file.txt").is_ok());
-        assert!(policy.validate_shell_command("cargo test -- --nocapture").is_ok());
+        assert!(
+            policy
+                .validate_shell_command("cargo test -- --nocapture")
+                .is_ok()
+        );
     }
 
     #[test]

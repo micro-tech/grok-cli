@@ -237,7 +237,8 @@ async fn call_subagent_api(task: &str, context: &str, max_tokens: u32) -> Result
                 if attempt < SUBAGENT_MAX_RETRIES
                     && crate::utils::network::detect_network_drop(&e) =>
             {
-                let delay = crate::utils::network::RetryPolicy::default_starlink().delay_for_attempt(attempt);
+                let delay = crate::utils::network::RetryPolicy::default_starlink()
+                    .delay_for_attempt(attempt);
                 warn!(
                     attempt = attempt + 1,
                     max_attempts = SUBAGENT_MAX_RETRIES + 1,
@@ -289,7 +290,13 @@ pub async fn spawn_agent_configured(
     let role = crate::acp::chat_turn::infer_sub_agent_role_from_config(&config, task);
     let manager = get_agent_manager();
     let agent_id = manager
-        .spawn(task, parent_id, Some(config.model.clone()), None, Some(role))
+        .spawn(
+            task,
+            parent_id,
+            Some(config.model.clone()),
+            None,
+            Some(role),
+        )
         .await;
 
     crate::agent::activity::emit_agent_activity(
@@ -666,11 +673,19 @@ pub async fn fork_agent(tasks: Vec<String>) -> Result<String> {
 
     for task in &tasks {
         let role = crate::acp::chat_turn::infer_sub_agent_role_from_config(
-            &crate::agent::config::SubAgentConfig::builder().max_tokens(2048).build(),
+            &crate::agent::config::SubAgentConfig::builder()
+                .max_tokens(2048)
+                .build(),
             task,
         );
         let agent_id = manager
-            .spawn(task, None, Some("grok-3-mini".to_string()), None, Some(role))
+            .spawn(
+                task,
+                None,
+                Some("grok-3-mini".to_string()),
+                None,
+                Some(role),
+            )
             .await;
 
         crate::agent::activity::emit_agent_activity(
@@ -888,7 +903,9 @@ pub async fn delegate_plan_step(task: &str, parent_id: Option<&str>) -> Result<S
 
     let manager = get_agent_manager();
     let role = crate::acp::chat_turn::infer_sub_agent_role_from_config(
-        &crate::agent::config::SubAgentConfig::builder().max_tokens(1024).build(),
+        &crate::agent::config::SubAgentConfig::builder()
+            .max_tokens(1024)
+            .build(),
         task,
     );
     let agent_id = manager

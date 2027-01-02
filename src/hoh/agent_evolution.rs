@@ -4,8 +4,8 @@
 //! Uses performance feedback (Helix + internal) as fitness function.
 //! Supports gradual mutations and occasional leaps. Maintains lineage.
 
-use serde::{Deserialize, Serialize};
 use crate::hoh::state::HOHError;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct EvolutionEvent {
@@ -46,7 +46,10 @@ impl AgentEvolutionSystem {
                 let ev = EvolutionEvent {
                     agent_id: id.clone(),
                     mutation_type: "heuristic_tune".to_string(),
-                    description: format!("Lowered risk tolerance after low success ({:.2})", success),
+                    description: format!(
+                        "Lowered risk tolerance after low success ({:.2})",
+                        success
+                    ),
                     fitness_before: *success,
                     fitness_after: (*success + 0.05).min(0.95f32),
                     lineage: format!("{}-v{}", id, chrono::Utc::now().timestamp() % 1000),
@@ -59,7 +62,8 @@ impl AgentEvolutionSystem {
                 let ev = EvolutionEvent {
                     agent_id: id.clone(),
                     mutation_type: "leap".to_string(),
-                    description: "Personality shift toward higher creativity (successful pattern)".to_string(),
+                    description: "Personality shift toward higher creativity (successful pattern)"
+                        .to_string(),
                     fitness_before: *quality,
                     fitness_after: (*quality + 0.08).min(0.98f32),
                     lineage: format!("{}-leap-{}", id, chrono::Utc::now().timestamp() % 1000),
@@ -88,6 +92,8 @@ mod tests {
         let signals = vec![("agent-1".to_string(), 0.4, 0.5)];
         let events = sys.evolve_agents(&signals).await.unwrap();
         assert!(!events.is_empty());
-        assert!(events[0].mutation_type.contains("tune") || events[0].mutation_type.contains("leap"));
+        assert!(
+            events[0].mutation_type.contains("tune") || events[0].mutation_type.contains("leap")
+        );
     }
 }
